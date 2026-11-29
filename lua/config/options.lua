@@ -114,11 +114,33 @@ opt.sessionoptions = {
 -- Neovim GUI
 opt.guifont = "JetBrainsMonoNerdFontMono:h12"
 
--- Let Neovim use OSC52 automatically over SSH; use the system clipboard on
--- the local desktop. Scheduling avoids doing provider work on the hot startup path.
+-- Clipboard routing:
+--   1) Inside tmux, force Neovim's built-in "tmux" provider (`tmux load-buffer -w -`)
+--      so OSC52 flows to whichever client is attached (local Ghostty or macOS over SSH)
+--      instead of letting a stale $WAYLAND_DISPLAY hijack yanks via wl-copy.
+--   2) Over bare SSH (no tmux), use native OSC52 on explicit "+y / <leader>y.
+--   3) Locally outside tmux, use the native OS clipboard with unnamedplus.
 vim.schedule(function()
-	o.clipboard = vim.env.SSH_CONNECTION and "" or "unnamedplus"
+	if vim.env.TMUX then
+		vim.g.clipboard = "tmux"
+		o.clipboard = "unnamedplus"
+	elseif vim.env.SSH_CONNECTION or vim.env.SSH_TTY then
+		vim.g.clipboard = "osc52"
+		o.clipboard = ""
+	else
+		o.clipboard = "unnamedplus"
+	end
 end)
+
+-- Neovim does not auto-detect yaml.docker-compose, which docker_compose_language_service requires.
+vim.filetype.add({
+	filename = {
+		["docker-compose.yml"] = "yaml.docker-compose",
+		["docker-compose.yaml"] = "yaml.docker-compose",
+		["compose.yml"] = "yaml.docker-compose",
+		["compose.yaml"] = "yaml.docker-compose",
+	},
+})
 
 -- GUI launchers such as Rofi may not inherit ~/.cargo/bin. Prepend it once so
 -- rust-analyzer/cargo resolve consistently without growing PATH every reload.

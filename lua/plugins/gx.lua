@@ -8,8 +8,8 @@ return {
 		end,
 		config = function()
 			require("gx").setup({
-				open_browser_app = "xdg-open", -- specify your browser app; default for macOS is "open", Linux "xdg-open" and Windows "powershell.exe"
-				open_browser_args = {}, -- specify any arguments, such as --background for macOS' "open".
+				-- Auto-detect OS opener ("open" on macOS, "xdg-open" on Linux).
+				open_browser_args = {},
 
 				open_callback = function(url)
 					vim.fn.setreg("+", url) -- for example, you can set the url to clipboard here

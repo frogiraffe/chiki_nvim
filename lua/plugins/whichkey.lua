@@ -20,6 +20,8 @@ return {
 					{ "<leader>N", group = "󰈤 [N]eovim" },
 					{ "<leader>o", group = "󰭟 [O]utline/Aerial" },
 					{ "<leader>p", group = "󰑮 [P]rofiler" },
+					{ "<leader>q", group = "󰗼 [Q]uit/Session" },
+					{ "<leader>r", group = "󰛔 [R]eplace" },
 					{ "<leader>s", group = "󰭎 [S]earch" },
 					{ "<leader>j", group = "󰗈 [J]oin/Split" },
 					{ "<leader>u", group = "󰙵 [U]I" },

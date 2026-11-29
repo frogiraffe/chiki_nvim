@@ -51,14 +51,6 @@ return {
 					ttl = 5 * 60,
 					indent = 3,
 				},
-				{
-					icon = " ",
-					key = "s",
-					desc = "Restore Session",
-					action = function()
-						require("persisted").load()
-					end,
-				},
 				{ section = "startup" },
 			},
 		},
@@ -129,12 +121,12 @@ return {
 						desc = "Open file in existing split",
 					},
 					term_normal = {
-						"<esc>",
-						function(self)
+						"<esc><esc>",
+						function()
 							vim.cmd("stopinsert")
 						end,
 						mode = "t",
-						desc = "Exit terminal mode",
+						desc = "Exit terminal mode (double Esc)",
 					},
 				},
 			},
@@ -171,8 +163,6 @@ return {
 				".nv",
 				".vscode-oss",
 				".zen",
-				"R",
-				".local",
 			},
 		},
 	},
@@ -513,11 +503,10 @@ return {
 			desc = "Goto Declaration",
 		},
 		{
-			"gr",
+			"grr",
 			function()
 				Snacks.picker.lsp_references()
 			end,
-			nowait = true,
 			desc = "References",
 		},
 		{
@@ -704,18 +693,17 @@ return {
 				Snacks.toggle.profiler_highlights():map("<leader>ph")
 			end,
 		})
-		local highlight = {
-			"SnacksIndent1",
-			"SnacksIndent2",
-			"SnacksIndent3",
-			"SnacksIndent4",
-			"SnacksIndent5",
-		}
-
-		vim.api.nvim_set_hl(0, "SnacksIndent1", { fg = "#E06C75" })
-		vim.api.nvim_set_hl(0, "SnacksIndent2", { fg = "#E5C07B" })
-		vim.api.nvim_set_hl(0, "SnacksIndent3", { fg = "#61AFEF" })
-		vim.api.nvim_set_hl(0, "SnacksIndent4", { fg = "#D19A66" })
-		vim.api.nvim_set_hl(0, "SnacksIndent5", { fg = "#98C379" })
+		local function set_indent_hls()
+			vim.api.nvim_set_hl(0, "SnacksIndent1", { fg = "#E06C75" })
+			vim.api.nvim_set_hl(0, "SnacksIndent2", { fg = "#E5C07B" })
+			vim.api.nvim_set_hl(0, "SnacksIndent3", { fg = "#61AFEF" })
+			vim.api.nvim_set_hl(0, "SnacksIndent4", { fg = "#D19A66" })
+			vim.api.nvim_set_hl(0, "SnacksIndent5", { fg = "#98C379" })
+		end
+		set_indent_hls()
+		vim.api.nvim_create_autocmd("ColorScheme", {
+			group = vim.api.nvim_create_augroup("chiki_snacks_indent_hl", { clear = true }),
+			callback = set_indent_hls,
+		})
 	end,
 }

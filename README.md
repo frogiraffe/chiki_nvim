@@ -6,7 +6,7 @@ The configuration uses `lazy.nvim` directly. It adopts LazyVim's structure and l
 
 ## Requirements
 
-- **Neovim:** `>= 0.11.4`
+- **Neovim:** `>= 0.12`
 - **Install path:** `~/.config/nvim`
 - **Core CLI tools:** `git`, `ripgrep`, `fd`, `lazygit`
 - **Font:** a Nerd Font, e.g. JetBrains Mono Nerd Font
@@ -109,7 +109,7 @@ The config intentionally consolidates overlapping functionality:
 <leader>js    Split arguments
 ```
 
-`mini.operators` keeps Neovim 0.11+'s native `gr*` LSP mappings and core editing prefixes intact. Its replace operator uses the leader namespace:
+`mini.operators` and Snacks keep Neovim 0.12's native `gr*` LSP mappings intact (`grr` opens Snacks LSP references; `gra`, `grn`, `gri`, `grt` remain reachable; `gX` opens URLs via `gx.nvim`; `<Esc><Esc>` exits `Snacks.terminal` insert mode so `<Esc>` passes through to TUIs). Its replace operator uses the leader namespace:
 
 ```text
 <leader>r{motion}    Replace text covered by a motion with a register

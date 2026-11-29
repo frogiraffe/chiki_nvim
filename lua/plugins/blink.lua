@@ -80,7 +80,6 @@ return {
 					-- LazyDev is useful only for Lua/Neovim APIs. Keeping it out of the
 					-- global provider set avoids needless provider work in every language.
 					lua = { inherit_defaults = true, "lazydev" },
-					codecompanion = { "codecompanion" },
 					-- Dadbod owns schema-aware SQL completion. sqls was intentionally
 					-- removed from the LSP stack to avoid duplicate completion engines.
 					sql = { "snippets", "dadbod", "buffer" },

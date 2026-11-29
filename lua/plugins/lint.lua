@@ -44,26 +44,36 @@ return {
 			local lint = require("lint")
 			lint.linters_by_ft = linters_by_ft
 
-			local function run()
-				local buf = vim.api.nvim_get_current_buf()
+			local function run(buf)
+				buf = buf or vim.api.nvim_get_current_buf()
+				if not vim.api.nvim_buf_is_valid(buf) or not vim.api.nvim_buf_is_loaded(buf) then
+					return
+				end
 				local names = vim.tbl_filter(function(name)
 					local condition = conditions[name]
 					return not condition or condition(buf)
 				end, lint._resolve_linter_by_ft(vim.bo[buf].filetype))
 				if #names > 0 then
-					lint.try_lint(names)
+					vim.api.nvim_buf_call(buf, function()
+						lint.try_lint(names)
+					end)
 				end
 			end
 
 			local timer = assert(vim.uv.new_timer())
 			vim.api.nvim_create_autocmd({ "BufReadPost", "BufWritePost", "InsertLeave" }, {
 				group = vim.api.nvim_create_augroup("chiki_lint", { clear = true }),
-				callback = function()
-					timer:start(100, 0, vim.schedule_wrap(run))
+				callback = function(event)
+					local buf = event.buf
+					timer:start(100, 0, vim.schedule_wrap(function()
+						run(buf)
+					end))
 				end,
 			})
 
-			vim.schedule(run)
+			vim.schedule(function()
+				run()
+			end)
 		end,
 	},
 }

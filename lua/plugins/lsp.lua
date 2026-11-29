@@ -29,15 +29,12 @@ local servers = {
 		end,
 	},
 	-- bacon-ls owns Cargo diagnostics; rust-analyzer runs via rustaceanvim.
+	-- bacon-ls reads init_options (not settings).
 	bacon_ls = {
-		settings = {
-			bacon_ls = {
-				backend = "cargo",
-				cargo = {
-					command = "check",
-					checkOnSave = true,
-				},
-			},
+		init_options = {
+			updateOnSave = true,
+			updateOnSaveWaitMillis = 500,
+			runBaconInBackground = true,
 		},
 	},
 	ts_ls = {
@@ -105,37 +102,53 @@ local servers = {
 
 return {
 	{
+		"mason-org/mason.nvim",
+		cmd = "Mason",
+		-- Mason's bin dir is put on PATH at startup (cheap, no plugin load)
+		-- so Mason-installed tools such as sqlfluff, stylua or
+		-- yaml-language-server are found by nvim-lint, conform and R.nvim
+		-- even before lspconfig has loaded Mason.
+		init = function()
+			local bin = vim.fn.stdpath("data") .. "/mason/bin"
+			if not vim.tbl_contains(vim.split(vim.env.PATH or "", ":", { plain = true }), bin) then
+				vim.env.PATH = bin .. ":" .. (vim.env.PATH or "")
+			end
+		end,
+		opts = { PATH = "skip" },
+	},
+	{
+		"mason-org/mason-lspconfig.nvim",
+		lazy = true,
+		dependencies = { "mason-org/mason.nvim" },
+		opts = { automatic_enable = false },
+	},
+	{
+		"WhoIsSethDaniel/mason-tool-installer.nvim",
+		event = "VeryLazy",
+		cmd = { "MasonToolsInstall", "MasonToolsUpdate", "MasonToolsClean" },
+		dependencies = {
+			"mason-org/mason.nvim",
+			"mason-org/mason-lspconfig.nvim",
+		},
+		config = function()
+			local tools = vim.tbl_keys(servers)
+			vim.list_extend(tools, { "bacon", "stylua", "sqlfluff" })
+			table.sort(tools)
+			local mti = require("mason-tool-installer")
+			mti.setup({ ensure_installed = tools, run_on_start = true })
+			-- VeryLazy fires after VimEnter when starting on the dashboard, so
+			-- trigger the initial missing-tool check explicitly if VimEnter passed.
+			if vim.v.vim_did_enter == 1 and type(mti.run_on_start) == "function" then
+				vim.schedule(mti.run_on_start)
+			end
+		end,
+	},
+	{
 		"neovim/nvim-lspconfig",
 		event = "LazyFile",
 		dependencies = {
-			{
-				"mason-org/mason.nvim",
-				-- Mason's bin dir is put on PATH at startup (cheap, no plugin load)
-				-- so Mason-installed tools such as sqlfluff, stylua or
-				-- yaml-language-server are found by nvim-lint, conform and R.nvim
-				-- even before lspconfig has loaded Mason.
-				init = function()
-					local bin = vim.fn.stdpath("data") .. "/mason/bin"
-					if not vim.tbl_contains(vim.split(vim.env.PATH or "", ":", { plain = true }), bin) then
-						vim.env.PATH = bin .. ":" .. (vim.env.PATH or "")
-					end
-				end,
-				opts = { PATH = "skip" },
-			},
-			{
-				"mason-org/mason-lspconfig.nvim",
-				opts = { automatic_enable = false },
-			},
-			{
-				"WhoIsSethDaniel/mason-tool-installer.nvim",
-				opts = function()
-					-- Every configured server plus standalone formatters/linters.
-					local tools = vim.tbl_keys(servers)
-					vim.list_extend(tools, { "bacon", "stylua", "sqlfluff" })
-					table.sort(tools)
-					return { ensure_installed = tools }
-				end,
-			},
+			"mason-org/mason.nvim",
+			"mason-org/mason-lspconfig.nvim",
 			"saghen/blink.cmp",
 		},
 		config = function()

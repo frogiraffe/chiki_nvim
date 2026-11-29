@@ -2,7 +2,7 @@ return {
 	{
 		"mrcjkb/rustaceanvim",
 		version = "^9",
-		ft = { "rust" },
+		lazy = false, -- rustaceanvim self-lazy-loads via ftplugin/rust.lua
 		init = function()
 			vim.g.rustaceanvim = {
 				server = {

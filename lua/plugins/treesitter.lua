@@ -2,14 +2,10 @@ return {
 	{
 		"nvim-treesitter/nvim-treesitter",
 		branch = "main",
-		-- LazyVim currently pins the last compatible main-branch commit on
-		-- Neovim 0.11; Neovim 0.12+ can track current main safely.
-		commit = vim.fn.has("nvim-0.12") == 0 and "7caec274fd19c12b55902a5b795100d21531391f" or nil,
 		version = false,
-		-- Load Treesitter when a real file is opened instead of on the dashboard
-		-- hot path. The current buffer is attached explicitly below because its
-		-- FileType event may already have fired before the plugin loaded.
-		event = "LazyFile",
+		-- nvim-treesitter's main branch does not support lazy-loading; keeping it
+		-- eager ensures parser/query runtimepaths exist before consumers query them.
+		lazy = false,
 		cmd = { "TSUpdate", "TSInstall", "TSLog", "TSUninstall" },
 		build = ":TSUpdate",
 		config = function()
@@ -85,6 +81,11 @@ return {
 
 				local lang = ft ~= "" and vim.treesitter.language.get_lang(ft) or nil
 				if not lang or not installed[lang] then
+					return
+				end
+
+				if vim.treesitter.highlighter.active[buf] then
+					set_folds(buf)
 					return
 				end
 

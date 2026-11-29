@@ -134,7 +134,11 @@ return {
 
   s({trig = "dm", snippetType = "autosnippet", wordTrig = true, condition = nil},
     fmta(
-      [[$$\n<>\n$$]],
+      [[
+$$
+<>
+$$
+      ]],
       {
         i(0)
       }
@@ -143,11 +147,15 @@ return {
 
   s({trig = "beg", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{<>}\n<>\n\end{<>}]],
+      [[
+\begin{<>}
+  <>
+\end{<>}
+      ]],
       {
-        i(0),
         i(1),
-        i(0)
+        i(0),
+        rep(1)
       }
     )
   ),
@@ -823,7 +831,7 @@ return {
     )
   ),
 
-  s({trig = "e\\\\xi sts", priority = 1, snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
+  s({trig = "e\\xi sts", priority = 1, snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     t("\\exists")
   ),
 
@@ -904,8 +912,8 @@ return {
       [[\<>^{<>}<>]],
       {
         f( function(_, snip) return snip.captures[1] end ),
-        i(0),
-        i(1)
+        i(1),
+        i(0)
       }
     )
   ),
@@ -1003,8 +1011,8 @@ return {
       [[\int <> \, d<> <>]],
       {
         i(1, "x"),
-        i(0),
-        i(2)
+        i(2, "x"),
+        i(0)
       }
     )
   ),
@@ -1013,11 +1021,11 @@ return {
     fmta(
       [[\int_{<>}^{<>} <> \, d<> <>]],
       {
-        i(0, "0"),
-        i(1, "1"),
+        i(1, "0"),
+        i(2, "1"),
         i(3, "x"),
-        i(2),
-        i(4)
+        i(4, "x"),
+        i(0)
       }
     )
   ),
@@ -1039,8 +1047,8 @@ return {
       [[\int_{0}^{\infty} <> \, d<> <>]],
       {
         i(1, "x"),
-        i(0),
-        i(2)
+        i(2, "x"),
+        i(0)
       }
     )
   ),
@@ -1050,8 +1058,8 @@ return {
       [[\int_{-\infty}^{\infty} <> \, d<> <>]],
       {
         i(1, "x"),
-        i(0),
-        i(2)
+        i(2, "x"),
+        i(0)
       }
     )
   ),
@@ -1086,7 +1094,8 @@ return {
     )
   ),
 
-  s({trig = "U", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
+  -- Visual-selection math wrappers (explicit snippets so capital letters U/O/B/C/K/S don't hijack math typing).
+  s({trig = "U", snippetType = "snippet", wordTrig = true, condition = in_mathzone},
     fmta(
       [[\underbrace{ <> }_{ <> }]],
       {
@@ -1096,7 +1105,7 @@ return {
     )
   ),
 
-  s({trig = "O", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
+  s({trig = "O", snippetType = "snippet", wordTrig = true, condition = in_mathzone},
     fmta(
       [[\overbrace{ <> }^{ <> }]],
       {
@@ -1106,7 +1115,7 @@ return {
     )
   ),
 
-  s({trig = "B", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
+  s({trig = "B", snippetType = "snippet", wordTrig = true, condition = in_mathzone},
     fmta(
       [[\underset{ <> }{ <> }]],
       {
@@ -1116,7 +1125,7 @@ return {
     )
   ),
 
-  s({trig = "C", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
+  s({trig = "C", snippetType = "snippet", wordTrig = true, condition = in_mathzone},
     fmta(
       [[\cancel{ <> }]],
       {
@@ -1125,7 +1134,7 @@ return {
     )
   ),
 
-  s({trig = "K", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
+  s({trig = "K", snippetType = "snippet", wordTrig = true, condition = in_mathzone},
     fmta(
       [[\cancelto{ <> }{ <> }]],
       {
@@ -1135,7 +1144,7 @@ return {
     )
   ),
 
-  s({trig = "S", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
+  s({trig = "S", snippetType = "snippet", wordTrig = true, condition = in_mathzone},
     fmta(
       [[\sqrt{ <> }]],
       {
@@ -1200,7 +1209,7 @@ return {
       [[\ket{<>} \bra{<>} <>]],
       {
         i(1, "\\psi"),
-        i(1, "\\psi"),
+        rep(1),
         i(0)
       }
     )
@@ -1245,7 +1254,11 @@ return {
 
   s({trig = "pmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{pmatrix}\n<>\n\end{pmatrix}]],
+      [[
+\begin{pmatrix}
+  <>
+\end{pmatrix}
+      ]],
       {
         i(0)
       }
@@ -1254,7 +1267,11 @@ return {
 
   s({trig = "bmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{bmatrix}\n<>\n\end{bmatrix}]],
+      [[
+\begin{bmatrix}
+  <>
+\end{bmatrix}
+      ]],
       {
         i(0)
       }
@@ -1263,7 +1280,11 @@ return {
 
   s({trig = "Bmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{Bmatrix}\n<>\n\end{Bmatrix}]],
+      [[
+\begin{Bmatrix}
+  <>
+\end{Bmatrix}
+      ]],
       {
         i(0)
       }
@@ -1272,7 +1293,11 @@ return {
 
   s({trig = "vmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{vmatrix}\n<>\n\end{vmatrix}]],
+      [[
+\begin{vmatrix}
+  <>
+\end{vmatrix}
+      ]],
       {
         i(0)
       }
@@ -1281,7 +1306,11 @@ return {
 
   s({trig = "Vmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{Vmatrix}\n<>\n\end{Vmatrix}]],
+      [[
+\begin{Vmatrix}
+  <>
+\end{Vmatrix}
+      ]],
       {
         i(0)
       }
@@ -1290,61 +1319,11 @@ return {
 
   s({trig = "matrix", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{matrix}\n<>\n\end{matrix}]],
-      {
-        i(0)
-      }
-    )
-  ),
-
-  s({trig = "pmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[\begin{pmatrix}<>\end{pmatrix}]],
-      {
-        i(0)
-      }
-    )
-  ),
-
-  s({trig = "bmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[\begin{bmatrix}<>\end{bmatrix}]],
-      {
-        i(0)
-      }
-    )
-  ),
-
-  s({trig = "Bmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[\begin{Bmatrix}<>\end{Bmatrix}]],
-      {
-        i(0)
-      }
-    )
-  ),
-
-  s({trig = "vmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[\begin{vmatrix}<>\end{vmatrix}]],
-      {
-        i(0)
-      }
-    )
-  ),
-
-  s({trig = "Vmat", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[\begin{Vmatrix}<>\end{Vmatrix}]],
-      {
-        i(0)
-      }
-    )
-  ),
-
-  s({trig = "matrix", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[\begin{matrix}<>\end{matrix}]],
+      [[
+\begin{matrix}
+  <>
+\end{matrix}
+      ]],
       {
         i(0)
       }
@@ -1353,7 +1332,11 @@ return {
 
   s({trig = "cases", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{cases}\n<>\n\end{cases}]],
+      [[
+\begin{cases}
+  <>
+\end{cases}
+      ]],
       {
         i(0)
       }
@@ -1362,7 +1345,11 @@ return {
 
   s({trig = "align", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{align}\n<>\n\end{align}]],
+      [[
+\begin{align}
+  <>
+\end{align}
+      ]],
       {
         i(0)
       }
@@ -1371,7 +1358,11 @@ return {
 
   s({trig = "array", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
-      [[\begin{array}\n<>\n\end{array}]],
+      [[
+\begin{array}
+  <>
+\end{array}
+      ]],
       {
         i(0)
       }
@@ -1438,69 +1429,13 @@ return {
     )
   ),
 
-  s({trig = "(", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[(<>)]],
-      {
-        d(1, get_visual)
-      }
-    )
-  ),
-
-  s({trig = "[", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      "[[<>]]",
-      {
-        d(1, get_visual)
-      }
-    )
-  ),
-
-  s({trig = "{", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[{<>}]],
-      {
-        d(1, get_visual)
-      }
-    )
-  ),
-
-  s({trig = "(", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[(<>)<>]],
-      {
-        i(0),
-        i(1)
-      }
-    )
-  ),
-
-  s({trig = "{", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[{<>}<>]],
-      {
-        i(0),
-        i(1)
-      }
-    )
-  ),
-
-  s({trig = "[", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
-    fmta(
-      [[[<>]<>]],
-      {
-        i(0),
-        i(1)
-      }
-    )
-  ),
-
+  -- Plain (), [], {} auto-pairing is handled by mini.pairs; keep only \left...\right autosnippets here.
   s({trig = "lr(", snippetType = "autosnippet", wordTrig = false, condition = in_mathzone},
     fmta(
       [[\left( <> \right) <>]],
       {
-        i(0),
-        i(1)
+        i(1),
+        i(0)
       }
     )
   ),
@@ -1509,8 +1444,8 @@ return {
     fmta(
       [[\left\{ <> \right\} <>]],
       {
-        i(0),
-        i(1)
+        i(1),
+        i(0)
       }
     )
   ),
@@ -1519,8 +1454,8 @@ return {
     fmta(
       [[\left[ <> \right] <>]],
       {
-        i(0),
-        i(1)
+        i(1),
+        i(0)
       }
     )
   ),
@@ -1529,8 +1464,8 @@ return {
     fmta(
       [[\left| <> \right| <>]],
       {
-        i(0),
-        i(1)
+        i(1),
+        i(0)
       }
     )
   ),
@@ -1539,8 +1474,8 @@ return {
     fmta(
       [[\left<< <> \right>> <>]],
       {
-        i(0),
-        i(1)
+        i(1),
+        i(0)
       }
     )
   ),
@@ -1549,18 +1484,18 @@ return {
     fmta(
       [[<>(<> + <>) = <>(<>) + <>'(<>)<> + <>''(<>) \frac{<>^{2}}{2!} + \dots<>]],
       {
-        i(0, "f"),
-        i(1, "x"),
-        i(2, "h"),
-        i(0, "f"),
-        i(1, "x"),
-        i(0, "f"),
-        i(1, "x"),
-        i(2, "h"),
-        i(0, "f"),
-        i(1, "x"),
-        i(2, "h"),
-        i(3)
+        i(1, "f"),
+        i(2, "x"),
+        i(3, "h"),
+        rep(1),
+        rep(2),
+        rep(1),
+        rep(2),
+        rep(3),
+        rep(1),
+        rep(2),
+        rep(3),
+        i(0)
       }
     )
   ),

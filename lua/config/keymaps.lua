@@ -36,19 +36,3 @@ end, { desc = "Move to up split" })
 map("t", "<C-l>", function()
 	require("smart-splits").move_cursor_right()
 end, { desc = "Move to right split" })
-
--- Open a file path from terminal output in an existing editing split.
-map("n", "gF", function()
-	local line = vim.api.nvim_get_current_line()
-	local file = line:match("(%S+%.%S+)")
-	if not file then
-		return
-	end
-
-	local buf = vim.fn.bufnr(file)
-	if buf ~= -1 then
-		vim.cmd("buffer " .. buf)
-	else
-		vim.cmd("edit " .. vim.fn.fnameescape(file))
-	end
-end, { desc = "Open file from terminal output line" })

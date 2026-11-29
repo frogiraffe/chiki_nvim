@@ -19,13 +19,14 @@ return {
 			-- Ctrl+h/j/k/l do outside Neovim (~/.config/tmux/scripts/float-focus.sh).
 			local backend = require("smart-splits-backend-tmux")
 			local move = backend.move
+			local float_script = vim.fn.expand("~/.config/tmux/scripts/float-focus.sh")
+			local has_float_script = vim.fn.executable(float_script) == 1
 			backend.move = function(direction, move_opts)
 				local pane = vim.env.TMUX_PANE
-				local script = vim.fn.expand("~/.config/tmux/scripts/float-focus.sh")
-				if pane and vim.fn.executable(script) == 1 then
+				if pane and has_float_script then
 					local out = vim.system({ "tmux", "display", "-p", "-t", pane, "#{pane_floating_flag}" }, { text = true }):wait()
 					if vim.trim(out.stdout or "") == "1" then
-						vim.system({ script, "back", pane }):wait()
+						vim.system({ float_script, "back", pane }):wait()
 						return true
 					end
 				end

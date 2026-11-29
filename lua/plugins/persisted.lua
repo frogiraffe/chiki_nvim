@@ -1,32 +1,74 @@
+local TRANSIENT_FILETYPES = {
+	aerial = true,
+	dbui = true,
+	dbout = true,
+	qf = true,
+	snacks_dashboard = true,
+	snacks_explorer = true,
+	snacks_picker_list = true,
+	snacks_terminal = true,
+	trouble = true,
+}
+
 return {
-	-- Lua
 	{
 		"olimorris/persisted.nvim",
-		event = "BufReadPre", -- Ensure the plugin loads only when a buffer has been loaded
+		event = "BufReadPre",
 		opts = {
-			-- Your config goes here ...
+			ignored_dirs = { "~", "/tmp" },
+			should_save = function()
+				for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+					if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buflisted and vim.bo[buf].buftype == "" then
+						if vim.api.nvim_buf_get_name(buf) ~= "" and not TRANSIENT_FILETYPES[vim.bo[buf].filetype] then
+							return true
+						end
+					end
+				end
+				return false
+			end,
 		},
 		init = function()
+			-- Close transient sidebars before writing a session so they aren't serialized.
+			vim.api.nvim_create_autocmd("User", {
+				pattern = "PersistedSavePre",
+				group = vim.api.nvim_create_augroup("chiki_persisted_clean", { clear = true }),
+				callback = function()
+					for _, win in ipairs(vim.api.nvim_list_wins()) do
+						if vim.api.nvim_win_is_valid(win) then
+							local buf = vim.api.nvim_win_get_buf(win)
+							if TRANSIENT_FILETYPES[vim.bo[buf].filetype] then
+								pcall(vim.api.nvim_win_close, win, true)
+							end
+						end
+					end
+				end,
+			})
+
 			-- tmux-resurrect restarts a pane's Neovim as plain `nvim`; started within two minutes
 			-- of a restore (@restored-at, set by ~/.config/tmux/tmux.conf), it opens the folder's
-			-- session instead of an empty editor.
+			-- session instead of an empty editor. Async so startup never blocks on tmux IPC.
 			vim.api.nvim_create_autocmd("VimEnter", {
 				once = true,
 				callback = function()
 					if vim.fn.argc() ~= 0 or not vim.env.TMUX then
 						return
 					end
-					local out = vim.system({ "tmux", "show", "-gqv", "@restored-at" }, { text = true }):wait()
-					local at = tonumber(vim.trim(out.stdout or ""))
-					if at and os.time() - at < 120 then
-						require("persisted").load()
-					end
+					vim.system({ "tmux", "show", "-gqv", "@restored-at" }, { text = true }, function(out)
+						local at = tonumber(vim.trim(out.stdout or ""))
+						if at and os.time() - at < 120 then
+							vim.schedule(function()
+								require("persisted").load()
+							end)
+						end
+					end)
 				end,
 			})
-			-- persisted saves on exit only; a crash or a reboot that kills Neovim skips that, so
-			-- also save while working, at most every 30 seconds.
+
+			-- persisted saves on exit only; a crash or reboot skips that, so also save
+			-- periodically on write/focus-loss (off BufEnter so buffer switches never stall).
 			local last = 0
-			vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost" }, {
+			vim.api.nvim_create_autocmd({ "BufWritePost", "FocusLost" }, {
+				group = vim.api.nvim_create_augroup("chiki_persisted_autosave", { clear = true }),
 				callback = function()
 					if not vim.g.persisting or vim.g.SessionLoad then
 						return
@@ -36,7 +78,11 @@ return {
 						return
 					end
 					last = now
-					require("persisted").save({ auto = true })
+					vim.schedule(function()
+						if vim.g.persisting and not vim.g.SessionLoad then
+							require("persisted").save({ auto = true })
+						end
+					end)
 				end,
 			})
 		end,
