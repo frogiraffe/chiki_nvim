@@ -24,9 +24,7 @@ local servers = {
 		init_options = {
 			settings = { logLevel = "error" },
 		},
-		on_attach = function(client)
-			client.server_capabilities.hoverProvider = false
-		end,
+		on_attach = function(client) client.server_capabilities.hoverProvider = false end,
 	},
 	-- bacon-ls owns Cargo diagnostics; rust-analyzer runs via rustaceanvim.
 	-- bacon-ls reads init_options (not settings).
@@ -70,11 +68,8 @@ local servers = {
 			end
 			new_config.settings = new_config.settings or {}
 			new_config.settings.yaml = new_config.settings.yaml or {}
-			new_config.settings.yaml.schemas = vim.tbl_deep_extend(
-				"force",
-				new_config.settings.yaml.schemas or {},
-				schemastore.yaml.schemas()
-			)
+			new_config.settings.yaml.schemas =
+				vim.tbl_deep_extend("force", new_config.settings.yaml.schemas or {}, schemastore.yaml.schemas())
 		end,
 		settings = {
 			redhat = { telemetry = { enabled = false } },
@@ -96,7 +91,6 @@ local servers = {
 	dockerls = {},
 	docker_compose_language_service = {},
 	marksman = {},
-	texlab = {},
 	taplo = {},
 }
 
@@ -106,7 +100,7 @@ return {
 		cmd = "Mason",
 		-- Mason's bin dir is put on PATH at startup (cheap, no plugin load)
 		-- so Mason-installed tools such as sqlfluff, stylua or
-		-- yaml-language-server are found by nvim-lint, conform and R.nvim
+		-- yaml-language-server are found by nvim-lint and conform
 		-- even before lspconfig has loaded Mason.
 		init = function()
 			local bin = vim.fn.stdpath("data") .. "/mason/bin"
@@ -168,9 +162,7 @@ return {
 			end
 			-- Enabling replays FileType on existing buffers. Wait until BufReadPost
 			-- finishes so that replay cannot suppress native filetype detection.
-			vim.schedule(function()
-				vim.lsp.enable(vim.tbl_keys(servers))
-			end)
+			vim.schedule(function() vim.lsp.enable(vim.tbl_keys(servers)) end)
 
 			vim.diagnostic.config({
 				severity_sort = true,
@@ -215,10 +207,15 @@ return {
 					map("<leader>cd", vim.diagnostic.open_float, "Line Diagnostics")
 
 					local client = vim.lsp.get_client_by_id(event.data.client_id)
-					if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_linkedEditingRange, event.buf) then
+					if
+						client
+						and client:supports_method(vim.lsp.protocol.Methods.textDocument_linkedEditingRange, event.buf)
+					then
 						vim.lsp.linked_editing_range.enable(true, { client_id = client.id })
 					end
-					if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlayHint, event.buf) then
+					if
+						client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlayHint, event.buf)
+					then
 						vim.lsp.inlay_hint.enable(true, { bufnr = event.buf })
 					end
 				end,

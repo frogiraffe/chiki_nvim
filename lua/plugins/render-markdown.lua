@@ -1,4 +1,4 @@
-local markdown_filetypes = { "markdown", "markdown.mdx", "rmd", "quarto" }
+local markdown_filetypes = { "markdown", "markdown.mdx", "quarto" }
 
 return {
 	{

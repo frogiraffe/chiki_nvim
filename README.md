@@ -1,6 +1,6 @@
 # chiki_nvim
 
-A fast, modular Neovim configuration for statistics, data science, academic research, SQL work, and general software development.
+A fast, modular Neovim configuration for Python, Rust, web, SQL work, and general software development.
 
 The configuration uses `lazy.nvim` directly. It adopts LazyVim's structure and loading techniques (the `lua/plugins/` layout, the `LazyFile` event, lazy-by-default specs, per-module mini.nvim, a single LSP server table, nvim-lint conditions) without depending on the LazyVim distribution itself.
 
@@ -12,8 +12,6 @@ The configuration uses `lazy.nvim` directly. It adopts LazyVim's structure and l
 - **Font:** a Nerd Font, e.g. JetBrains Mono Nerd Font
 - **Build tools:** GNU `make` and a C compiler (`gcc` or `clang`)
 - **SQLite:** `sqlite3` for Dadbod SQLite connections
-- **R:** R `>= 4.1.0` plus build tools for `R.nvim`
-- **LaTeX:** `latexmk` and `zathura` for the configured VimTeX workflow
 
 Most language servers, formatters, and linters are installed automatically through Mason.
 
@@ -24,7 +22,6 @@ Most language servers, formatters, and linters are installed automatically throu
 | **Lua** | `lua_ls`, `lazydev.nvim` | `stylua` | Neovim API-aware completion |
 | **Python** | `basedpyright` + `ruff` | `ruff_format` | `venv-selector.nvim` for per-project environments |
 | **Rust** | `rustaceanvim` / `rust-analyzer`, `bacon-ls` | `rustfmt` | `crates.nvim` for Cargo dependencies; Taplo for TOML |
-| **R / Statistics** | `R.nvim` / `rnvimserver` | R workflow | interactive console, object browser, Rmd / Quarto support |
 | **Markdown** | `marksman` | LSP / project tooling | `render-markdown.nvim` |
 | **JavaScript / TypeScript** | `ts_ls`, `eslint` | LSP / Conform fallback | HTML, CSS, JSON and Emmet support |
 | **C / C++** | `clangd` | manual / LSP | systems development |
@@ -33,7 +30,6 @@ Most language servers, formatters, and linters are installed automatically throu
 | **TOML** | `taplo` | LSP | Cargo/TOML intelligence |
 | **Docker** | `dockerls`, Docker Compose language service | LSP | Docker configuration |
 | **SQL** | Dadbod completion + `sqlfluff` diagnostics | `sqlfluff` | DB browser, saved queries, execution and schema completion |
-| **LaTeX / BibTeX** | `texlab` + VimTeX | VimTeX / LaTeX tooling | Zathura, latexmk, LuaSnip math snippets |
 
 ### Python
 
@@ -129,12 +125,6 @@ Aerial remains available but is loaded only when requested:
 <leader>os    Search symbols through Aerial / Snacks
 ```
 
-For LaTeX, `K` is left available to Texlab/LSP hover and VimTeX package docs are moved to:
-
-```text
-<leader>K     VimTeX package documentation
-```
-
 ## Structure
 
 ```text
@@ -149,14 +139,12 @@ For LaTeX, `K` is left available to Texlab/LSP hover and VimTeX package docs are
 │   │   ├── sql.lua           # Shared SQLFluff dialect resolution
 │   │   └── update.lua        # :NvimUpdate (required only when the command runs)
 │   ├── plugins/              # Modular lazy.nvim plugin specs
-│   └── snippets/
-│       └── tex.lua           # LuaSnip LaTeX snippets
 └── lazy-lock.json
 ```
 
 Every file under `lua/plugins/` is discovered automatically. Adding a plugin spec does not require editing `lazy.lua`.
 
-Plugins are **lazy by default** (`defaults.lazy = true`), so every spec must declare what loads it: an `event`, `ft`, `cmd`, `keys`, or `lazy = false` for the few that must start eagerly (Snacks, the colorscheme, VimTeX, R.nvim). Use `event = "LazyFile"` for anything that only matters once a real file is open.
+Plugins are **lazy by default** (`defaults.lazy = true`), so every spec must declare what loads it: an `event`, `ft`, `cmd`, `keys`, or `lazy = false` for the few that must start eagerly (Snacks, the colorscheme, Treesitter). Use `event = "LazyFile"` for anything that only matters once a real file is open.
 
 ## Performance Design
 
@@ -167,11 +155,9 @@ Plugins are **lazy by default** (`defaults.lazy = true`), so every spec must dec
 - Language servers are declared once in a single `servers` table in `lua/plugins/lsp.lua`, which drives configuration, enabling, and Mason installation.
 - nvim-lint is the single linting engine (ALE was removed): linters are listed per filetype, skipped quietly when not installed, and run debounced.
 - `nvim-treesitter-textobjects` provides the queries behind mini.ai's `af`/`ac`/`ao` textobjects (no extra keymaps).
-- LuaSnip Lua snippets load per filetype, so the large LaTeX snippet file is only read for tex buffers.
 - `:NvimUpdate` is a small command stub; `config/update.lua` is only required when it runs.
 - `Snacks.bigfile` is the **single** large-file gate; there is no competing low Treesitter size threshold.
 - Treesitter loads only for real files, not the empty dashboard path.
-- VimTeX owns LaTeX syntax highlighting rather than running a second Treesitter highlighter on top of it.
 - Aerial, Colorizer, Render Markdown, Dadbod, SQL linting, venv selection, Crates and Grug Far are demand/filetype loaded.
 - No duplicate Fidget/Noice LSP progress stack.
 - No duplicate cursorword/manual LSP reference-highlighting stack.

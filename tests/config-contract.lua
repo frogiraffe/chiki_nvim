@@ -19,7 +19,9 @@ assert(
 )
 local lock = vim.json.decode(read("lazy-lock.json"))
 assert(
-	type(lock["lazy.nvim"]) == "table" and tostring(lock["lazy.nvim"].commit or ""):match("^[0-9a-f]+$") and #lock["lazy.nvim"].commit == 40,
+	type(lock["lazy.nvim"]) == "table"
+		and tostring(lock["lazy.nvim"].commit or ""):match("^[0-9a-f]+$")
+		and #lock["lazy.nvim"].commit == 40,
 	"Noctalia contract broken: lazy-lock.json missing valid 40-char lazy.nvim commit"
 )
 
@@ -27,14 +29,6 @@ assert(
 for _, rel in ipairs(vim.fn.globpath(root, "**/*.lua", false, true)) do
 	local fn, err = loadfile(rel)
 	assert(fn, "Lua syntax error in " .. rel .. ": " .. tostring(err))
-end
-
--- 3. tex.lua must have no literal \n inside [[...]] strings and no duplicate insert stops.
-local tex_src = read("lua/snippets/tex.lua")
-for line in tex_src:gmatch("[^\n]+") do
-	if line:find("%[%[") and line:find("\\n", 1, true) then
-		error("Literal \\n found inside long string in lua/snippets/tex.lua: " .. line)
-	end
 end
 
 -- 4. Load core config modules directly (no plugin installation required).
@@ -47,7 +41,10 @@ dofile(root .. "/lua/config/autocmds.lua")
 assert(vim.fn.maparg("gF", "n") == "", "gF should remain Neovim's built-in mapping")
 
 -- 6. Docker Compose filetype must resolve to yaml.docker-compose.
-assert(vim.filetype.match({ filename = "docker-compose.yml" }) == "yaml.docker-compose", "docker-compose.yml filetype mismatch")
+assert(
+	vim.filetype.match({ filename = "docker-compose.yml" }) == "yaml.docker-compose",
+	"docker-compose.yml filetype mismatch"
+)
 assert(vim.filetype.match({ filename = "compose.yaml" }) == "yaml.docker-compose", "compose.yaml filetype mismatch")
 
 -- 7. Static checks on snacks.lua & lsp.lua contracts.
@@ -56,7 +53,7 @@ assert(not snacks_src:match('"gr"%s*,.-nowait%s*=%s*true'), "snacks.lua must not
 assert(snacks_src:match('"grr"'), "snacks.lua should bind 'grr' for LSP references")
 assert(snacks_src:match('"<esc><esc>"'), "snacks.lua terminal mode should use <esc><esc>, not single <esc>")
 assert(not snacks_src:match('"%s*R%s*"'), "snacks.lua picker.exclude must not globally hide R/")
-assert(snacks_src:match('ColorScheme'), "snacks.lua must re-apply SnacksIndent highlights on ColorScheme")
+assert(snacks_src:match("ColorScheme"), "snacks.lua must re-apply SnacksIndent highlights on ColorScheme")
 
 local lsp_src = read("lua/plugins/lsp.lua")
 assert(lsp_src:match("bacon_ls%s*=%s*{%s*init_options"), "bacon_ls must configure init_options, not settings")
@@ -70,16 +67,17 @@ local function test_clipboard(env_tmux, env_ssh)
 	vim.g.clipboard = nil
 	vim.o.clipboard = ""
 	dofile(root .. "/lua/config/options.lua")
-	vim.wait(50, function()
-		return false
-	end)
+	vim.wait(50, function() return false end)
 	local clip_provider, clip_opt = vim.g.clipboard, vim.o.clipboard
 	vim.env.TMUX, vim.env.SSH_CONNECTION, vim.env.SSH_TTY = orig_tmux, orig_ssh, orig_tty
 	return clip_provider, clip_opt
 end
 
 local p1, o1 = test_clipboard("/tmp/tmux-1000/default,1,0", "1.2.3.4 1 2.3.4.5 22")
-assert(p1 == "tmux" and o1 == "unnamedplus", ("expected tmux+unnamedplus, got %s + %s"):format(tostring(p1), tostring(o1)))
+assert(
+	p1 == "tmux" and o1 == "unnamedplus",
+	("expected tmux+unnamedplus, got %s + %s"):format(tostring(p1), tostring(o1))
+)
 
 local p2, o2 = test_clipboard(nil, "1.2.3.4 1 2.3.4.5 22")
 assert(p2 == "osc52" and o2 == "", ("expected osc52+'', got %s + %s"):format(tostring(p2), tostring(o2)))

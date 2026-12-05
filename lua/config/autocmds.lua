@@ -77,7 +77,7 @@ vim.api.nvim_create_autocmd("FileType", {
 vim.api.nvim_create_autocmd("FileType", {
 	desc = "Wrap and spell-check prose",
 	group = augroup("prose"),
-	pattern = { "markdown", "text", "gitcommit", "tex", "latex", "bib" },
+	pattern = { "markdown", "text", "gitcommit" },
 	callback = function()
 		vim.opt_local.wrap = true
 		vim.opt_local.linebreak = true
@@ -86,7 +86,7 @@ vim.api.nvim_create_autocmd("FileType", {
 })
 
 -- JSON should show literal quote characters even though conceal is useful for
--- Markdown/LaTeX and rendered documentation.
+-- Markdown and rendered documentation.
 vim.api.nvim_create_autocmd("FileType", {
 	desc = "Disable conceal in JSON",
 	group = augroup("json_conceal"),

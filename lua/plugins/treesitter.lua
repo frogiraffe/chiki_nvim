@@ -14,7 +14,6 @@ return {
 
 			local ensure_installed = {
 				"bash",
-				"bibtex",
 				"c",
 				"cpp",
 				"css",
@@ -25,16 +24,13 @@ return {
 				"html",
 				"javascript",
 				"json",
-				"latex",
 				"lua",
 				"luadoc",
 				"markdown",
 				"markdown_inline",
 				"python",
 				"query",
-				"r",
 				"regex",
-				"rnoweb",
 				"ron",
 				"rust",
 				"sql",
@@ -73,12 +69,6 @@ return {
 				end
 
 				local ft = vim.bo[buf].filetype
-				-- VimTeX owns LaTeX syntax highlighting. The parser is still installed
-				-- for consumers that need it, but attaching two highlighters is noisy.
-				if ft == "tex" or ft == "plaintex" or ft == "latex" then
-					return
-				end
-
 				local lang = ft ~= "" and vim.treesitter.language.get_lang(ft) or nil
 				if not lang or not installed[lang] then
 					return
@@ -99,14 +89,10 @@ return {
 
 			vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
 				group = vim.api.nvim_create_augroup("chiki_treesitter", { clear = true }),
-				callback = function(event)
-					attach(event.buf)
-				end,
+				callback = function(event) attach(event.buf) end,
 			})
 
-			local missing = vim.tbl_filter(function(lang)
-				return not installed[lang]
-			end, ensure_installed)
+			local missing = vim.tbl_filter(function(lang) return not installed[lang] end, ensure_installed)
 			if #missing > 0 then
 				local task = ts.install(missing, { summary = true })
 				if task and task.await then
@@ -121,9 +107,7 @@ return {
 				end
 			end
 
-			vim.schedule(function()
-				attach(vim.api.nvim_get_current_buf())
-			end)
+			vim.schedule(function() attach(vim.api.nvim_get_current_buf()) end)
 		end,
 	},
 	-- Only provides textobject queries for mini.ai (af/if, ac/ic, ao/io); no
