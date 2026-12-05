@@ -2,9 +2,7 @@
 -- per filetype, skipped quietly when their executable is missing, and run
 -- debounced on read/write/insert-leave.
 local function executable(cmd)
-	return function()
-		return vim.fn.executable(cmd) == 1
-	end
+	return function() return vim.fn.executable(cmd) == 1 end
 end
 
 local linters_by_ft = {
@@ -54,9 +52,7 @@ return {
 					return not condition or condition(buf)
 				end, lint._resolve_linter_by_ft(vim.bo[buf].filetype))
 				if #names > 0 then
-					vim.api.nvim_buf_call(buf, function()
-						lint.try_lint(names)
-					end)
+					vim.api.nvim_buf_call(buf, function() lint.try_lint(names) end)
 				end
 			end
 
@@ -65,15 +61,11 @@ return {
 				group = vim.api.nvim_create_augroup("chiki_lint", { clear = true }),
 				callback = function(event)
 					local buf = event.buf
-					timer:start(100, 0, vim.schedule_wrap(function()
-						run(buf)
-					end))
+					timer:start(100, 0, vim.schedule_wrap(function() run(buf) end))
 				end,
 			})
 
-			vim.schedule(function()
-				run()
-			end)
+			vim.schedule(function() run() end)
 		end,
 	},
 }

@@ -6,9 +6,7 @@ return {
 		keys = {
 			{
 				"<leader>cf",
-				function()
-					require("conform").format({ async = true, lsp_format = "fallback" })
-				end,
+				function() require("conform").format({ async = true, lsp_format = "fallback" }) end,
 				mode = "",
 				desc = "[F]ormat buffer",
 			},
@@ -37,9 +35,7 @@ return {
 					inherit = false,
 					command = "sqlfluff",
 					stdin = true,
-					cwd = function(_, ctx)
-						return ctx.dirname
-					end,
+					cwd = function(_, ctx) return ctx.dirname end,
 					args = function(_, ctx)
 						local args = require("config.sql").sqlfluff_args(ctx.buf, "format")
 						table.insert(args, "-")

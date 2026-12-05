@@ -6,9 +6,7 @@ return {
 		"nvim-mini/mini.hues",
 		lazy = false,
 		priority = 1000,
-		config = function()
-			vim.cmd.colorscheme("minisummer")
-		end,
+		config = function() vim.cmd.colorscheme("minisummer") end,
 	},
 
 	-- Icons are loaded on first use. Plugins that still `require("nvim-web-devicons")`

@@ -28,8 +28,6 @@ return {
 			},
 			filetypes = color_filetypes,
 		},
-		config = function(_, opts)
-			require("colorizer").setup(opts)
-		end,
+		config = function(_, opts) require("colorizer").setup(opts) end,
 	},
 }

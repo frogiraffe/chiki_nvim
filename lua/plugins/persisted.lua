@@ -56,9 +56,7 @@ return {
 					vim.system({ "tmux", "show", "-gqv", "@restored-at" }, { text = true }, function(out)
 						local at = tonumber(vim.trim(out.stdout or ""))
 						if at and os.time() - at < 120 then
-							vim.schedule(function()
-								require("persisted").load()
-							end)
+							vim.schedule(function() require("persisted").load() end)
 						end
 					end)
 				end,

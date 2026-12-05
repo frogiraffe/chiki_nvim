@@ -4,22 +4,16 @@ local config_dir = vim.fn.stdpath("config")
 local uv = vim.uv
 local running = false
 
-local function trim(value)
-	return vim.trim(value or "")
-end
+local function trim(value) return vim.trim(value or "") end
 
-local function notify(message, level)
-	vim.notify(message, level or vim.log.levels.INFO, { title = "NvimUpdate" })
-end
+local function notify(message, level) vim.notify(message, level or vim.log.levels.INFO, { title = "NvimUpdate" }) end
 
 local function git(args, callback)
 	local command = { "git", "-C", config_dir }
 	vim.list_extend(command, args)
 
 	vim.system(command, { text = true }, function(result)
-		vim.schedule(function()
-			callback(result)
-		end)
+		vim.schedule(function() callback(result) end)
 	end)
 end
 
@@ -131,7 +125,8 @@ local function drop_stash(stash, callback)
 	git({ "stash", "drop", stash.ref }, function(drop_result)
 		if drop_result.code ~= 0 then
 			notify(
-				"Config was restored, but the safety stash could not be dropped automatically: " .. result_detail(drop_result),
+				"Config was restored, but the safety stash could not be dropped automatically: "
+					.. result_detail(drop_result),
 				vim.log.levels.WARN
 			)
 		end
@@ -157,9 +152,7 @@ local function restore_stash(stash, callback)
 			return
 		end
 
-		drop_stash(stash, function()
-			callback(true)
-		end)
+		drop_stash(stash, function() callback(true) end)
 	end)
 end
 
@@ -229,9 +222,7 @@ local function finish_with_local_changes(branch, stash, message)
 			return
 		end
 
-		commit_worktree(function()
-			finish(branch, message)
-		end)
+		commit_worktree(function() finish(branch, message) end)
 	end)
 end
 
@@ -343,9 +334,12 @@ local function sync_branch(branch, local_sha, stash, dirty_paths)
 			return
 		end
 
-		remote_changed_paths(local_sha, remote_ref, stash, function(remote_paths)
-			sync_clean_history(branch, local_sha, remote_ref, stash, dirty_paths, remote_paths)
-		end)
+		remote_changed_paths(
+			local_sha,
+			remote_ref,
+			stash,
+			function(remote_paths) sync_clean_history(branch, local_sha, remote_ref, stash, dirty_paths, remote_paths) end
+		)
 	end)
 end
 
