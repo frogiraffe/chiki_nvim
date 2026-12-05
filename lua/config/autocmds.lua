@@ -1,6 +1,4 @@
-local function augroup(name)
-	return vim.api.nvim_create_augroup("chiki_" .. name, { clear = true })
-end
+local function augroup(name) return vim.api.nvim_create_augroup("chiki_" .. name, { clear = true }) end
 
 -- Reload files changed by another process after returning to Neovim.
 vim.api.nvim_create_autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
@@ -13,12 +11,21 @@ vim.api.nvim_create_autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
 	end,
 })
 
+-- Keep splits balanced when the terminal or tmux pane changes size.
+vim.api.nvim_create_autocmd("VimResized", {
+	desc = "Equalize splits after a resize",
+	group = augroup("resize_splits"),
+	callback = function()
+		local tab = vim.fn.tabpagenr()
+		vim.cmd("tabdo wincmd =")
+		vim.cmd("tabnext " .. tab)
+	end,
+})
+
 vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight yanked text",
 	group = augroup("highlight_yank"),
-	callback = function()
-		vim.hl.on_yank()
-	end,
+	callback = function() vim.hl.on_yank() end,
 })
 
 -- Reopen files where they were last edited.
@@ -84,9 +91,7 @@ vim.api.nvim_create_autocmd("FileType", {
 	desc = "Disable conceal in JSON",
 	group = augroup("json_conceal"),
 	pattern = { "json", "jsonc", "json5" },
-	callback = function()
-		vim.opt_local.conceallevel = 0
-	end,
+	callback = function() vim.opt_local.conceallevel = 0 end,
 })
 
 -- Saving nested/path/to/file.lua should work even when the parent folders do

@@ -3,7 +3,6 @@ return {
 		"mrjones2014/smart-splits.nvim",
 		event = "VeryLazy",
 		dependencies = {
-			"kwkarlwang/bufresize.nvim",
 			{ "smart-splits-nvim/backend-tmux", main = "smart-splits-backend-tmux" },
 		},
 		opts = {
@@ -59,17 +58,5 @@ return {
 			{ "<leader>bk", function() require("smart-splits").swap_buf_up() end, mode = "n", desc = "Swap up" },
 			{ "<leader>bl", function() require("smart-splits").swap_buf_right() end, mode = "n", desc = "Swap right" },
 		},
-	},
-	{
-		"kwkarlwang/bufresize.nvim",
-		lazy = true,
-		config = function()
-			require("bufresize").setup({
-				resize = {
-					keys = {},
-					trigger_events = { "VimResized" },
-				},
-			})
-		end,
 	},
 }
