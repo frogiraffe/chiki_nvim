@@ -138,7 +138,7 @@ Aerial remains available but is loaded only when requested:
 │   │   ├── autocmds.lua      # Core lifecycle/filetype behavior
 │   │   ├── sql.lua           # Shared SQLFluff dialect resolution
 │   │   └── update.lua        # :NvimUpdate (required only when the command runs)
-│   ├── plugins/              # Modular lazy.nvim plugin specs
+│   └── plugins/              # Modular lazy.nvim plugin specs
 └── lazy-lock.json
 ```
 
