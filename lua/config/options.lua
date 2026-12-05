@@ -112,7 +112,8 @@ opt.sessionoptions = {
 }
 
 -- Neovim GUI
-opt.guifont = "JetBrainsMonoNerdFontMono:h12"
+-- First installed family wins; JetBrains Mono stays as fallback and icon source.
+opt.guifont = "Monaspace Neon Var,JetBrainsMono Nerd Font Mono:h12"
 
 -- Clipboard routing:
 --   1) Inside tmux, force Neovim's built-in "tmux" provider (`tmux load-buffer -w -`)
