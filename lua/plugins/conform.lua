@@ -28,6 +28,8 @@ return {
 				}
 			end,
 			formatters = {
+				-- Only in projects with a biome.json; elsewhere the LSP fallback formats.
+				biome = { require_cwd = true },
 				sqlfluff = {
 					-- Conform's built-in SQLFluff formatter requires a discovered config
 					-- directory. This custom definition also supports ad-hoc SQL buffers
@@ -45,6 +47,13 @@ return {
 			},
 			formatters_by_ft = {
 				lua = { "stylua" },
+				javascript = { "biome" },
+				javascriptreact = { "biome" },
+				typescript = { "biome" },
+				typescriptreact = { "biome" },
+				json = { "biome" },
+				jsonc = { "biome" },
+				css = { "biome" },
 				python = { "ruff_format" },
 				rust = { "rustfmt" },
 				sql = { "sqlfluff" },

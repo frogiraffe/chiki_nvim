@@ -39,6 +39,8 @@ local servers = {
 		filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
 	},
 	eslint = {},
+	-- Starts only in projects that have a biome.json; lint diagnostics and fixes.
+	biome = {},
 	html = {},
 	cssls = {},
 	-- SchemaStore is only required when a JSON/YAML server actually starts.

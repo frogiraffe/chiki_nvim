@@ -23,7 +23,7 @@ Most language servers, formatters, and linters are installed automatically throu
 | **Python** | `basedpyright` + `ruff` | `ruff_format` | `venv-selector.nvim` for per-project environments |
 | **Rust** | `rustaceanvim` / `rust-analyzer`, `bacon-ls` | `rustfmt` | `crates.nvim` for Cargo dependencies; Taplo for TOML |
 | **Markdown** | `marksman` | LSP / project tooling | `render-markdown.nvim` |
-| **JavaScript / TypeScript** | `ts_ls`, `eslint` | LSP / Conform fallback | HTML, CSS, JSON and Emmet support |
+| **JavaScript / TypeScript** | `ts_ls`, `eslint`, `biome` | Biome where a `biome.json` exists, otherwise LSP | HTML, CSS, JSON and Emmet support |
 | **C / C++** | `clangd` | manual / LSP | systems development |
 | **Go** | `gopls` | LSP | Go development |
 | **JSON / YAML** | `jsonls`, `yamlls` + `SchemaStore.nvim` | LSP | schema-aware validation and completion |
