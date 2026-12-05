@@ -4,13 +4,7 @@ return {
 		cmd = { "AerialToggle", "AerialOpen", "AerialClose", "AerialNavToggle" },
 		keys = {
 			{ "<leader>oa", "<cmd>AerialToggle!<cr>", desc = "Toggle Aerial (Outline)" },
-			{
-				"<leader>os",
-				function()
-					require("aerial").snacks_picker()
-				end,
-				desc = "Search Symbols (Aerial)",
-			},
+			{ "<leader>os", function() require("aerial").snacks_picker() end, desc = "Search Symbols (Aerial)" },
 		},
 		dependencies = { "nvim-treesitter/nvim-treesitter" },
 		opts = {

@@ -146,7 +146,6 @@ For LaTeX, `K` is left available to Texlab/LSP hover and VimTeX package docs are
 │   │   ├── options.lua       # Core editor/environment options
 │   │   ├── keymaps.lua       # Global mappings
 │   │   ├── autocmds.lua      # Core lifecycle/filetype behavior
-│   │   ├── machine.lua       # Per-host overrides (lua/config/machines/<host>.lua)
 │   │   ├── sql.lua           # Shared SQLFluff dialect resolution
 │   │   └── update.lua        # :NvimUpdate (required only when the command runs)
 │   ├── plugins/              # Modular lazy.nvim plugin specs

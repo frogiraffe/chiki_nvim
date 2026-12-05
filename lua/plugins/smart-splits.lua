@@ -24,7 +24,11 @@ return {
 			backend.move = function(direction, move_opts)
 				local pane = vim.env.TMUX_PANE
 				if pane and has_float_script then
-					local out = vim.system({ "tmux", "display", "-p", "-t", pane, "#{pane_floating_flag}" }, { text = true }):wait()
+					local out = vim.system(
+						{ "tmux", "display", "-p", "-t", pane, "#{pane_floating_flag}" },
+						{ text = true }
+					)
+						:wait()
 					if vim.trim(out.stdout or "") == "1" then
 						vim.system({ float_script, "back", pane }):wait()
 						return true
@@ -34,71 +38,15 @@ return {
 			end
 		end,
 		keys = {
-			{
-				"<A-C-h>",
-				function()
-					require("smart-splits").resize_left()
-				end,
-				mode = "n",
-				desc = "Resize left",
-			},
-			{
-				"<A-C-j>",
-				function()
-					require("smart-splits").resize_down()
-				end,
-				mode = "n",
-				desc = "Resize down",
-			},
-			{
-				"<A-C-k>",
-				function()
-					require("smart-splits").resize_up()
-				end,
-				mode = "n",
-				desc = "Resize up",
-			},
-			{
-				"<A-C-l>",
-				function()
-					require("smart-splits").resize_right()
-				end,
-				mode = "n",
-				desc = "Resize right",
-			},
+			{ "<A-C-h>", function() require("smart-splits").resize_left() end, mode = "n", desc = "Resize left" },
+			{ "<A-C-j>", function() require("smart-splits").resize_down() end, mode = "n", desc = "Resize down" },
+			{ "<A-C-k>", function() require("smart-splits").resize_up() end, mode = "n", desc = "Resize up" },
+			{ "<A-C-l>", function() require("smart-splits").resize_right() end, mode = "n", desc = "Resize right" },
 			-- moving between splits
-			{
-				"<C-h>",
-				function()
-					require("smart-splits").move_cursor_left()
-				end,
-				mode = "n",
-				desc = "Move left",
-			},
-			{
-				"<C-j>",
-				function()
-					require("smart-splits").move_cursor_down()
-				end,
-				mode = "n",
-				desc = "Move down",
-			},
-			{
-				"<C-k>",
-				function()
-					require("smart-splits").move_cursor_up()
-				end,
-				mode = "n",
-				desc = "Move up",
-			},
-			{
-				"<C-l>",
-				function()
-					require("smart-splits").move_cursor_right()
-				end,
-				mode = "n",
-				desc = "Move right",
-			},
+			{ "<C-h>", function() require("smart-splits").move_cursor_left() end, mode = "n", desc = "Move left" },
+			{ "<C-j>", function() require("smart-splits").move_cursor_down() end, mode = "n", desc = "Move down" },
+			{ "<C-k>", function() require("smart-splits").move_cursor_up() end, mode = "n", desc = "Move up" },
+			{ "<C-l>", function() require("smart-splits").move_cursor_right() end, mode = "n", desc = "Move right" },
 			{
 				"<C-\\>",
 				-- smart-splits v3 removed move_cursor_previous(); use the native equivalent.
@@ -106,38 +54,10 @@ return {
 				mode = "n",
 				desc = "Move to previous split",
 			},
-			{
-				"<leader>bh",
-				function()
-					require("smart-splits").swap_buf_left()
-				end,
-				mode = "n",
-				desc = "Swap left",
-			},
-			{
-				"<leader>bj",
-				function()
-					require("smart-splits").swap_buf_down()
-				end,
-				mode = "n",
-				desc = "Swap down",
-			},
-			{
-				"<leader>bk",
-				function()
-					require("smart-splits").swap_buf_up()
-				end,
-				mode = "n",
-				desc = "Swap up",
-			},
-			{
-				"<leader>bl",
-				function()
-					require("smart-splits").swap_buf_right()
-				end,
-				mode = "n",
-				desc = "Swap right",
-			},
+			{ "<leader>bh", function() require("smart-splits").swap_buf_left() end, mode = "n", desc = "Swap left" },
+			{ "<leader>bj", function() require("smart-splits").swap_buf_down() end, mode = "n", desc = "Swap down" },
+			{ "<leader>bk", function() require("smart-splits").swap_buf_up() end, mode = "n", desc = "Swap up" },
+			{ "<leader>bl", function() require("smart-splits").swap_buf_right() end, mode = "n", desc = "Swap right" },
 		},
 	},
 	{

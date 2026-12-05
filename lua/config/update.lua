@@ -1,7 +1,7 @@
 local M = {}
 
 local config_dir = vim.fn.stdpath("config")
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 local running = false
 
 local function trim(value)

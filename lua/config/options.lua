@@ -143,7 +143,7 @@ vim.filetype.add({
 	},
 })
 
--- GUI launchers such as Rofi may not inherit ~/.cargo/bin. Prepend it once so
+-- GUI launchers may not inherit ~/.cargo/bin. Prepend it once so
 -- rust-analyzer/cargo resolve consistently without growing PATH every reload.
 local cargo_bin = vim.fn.expand("~/.cargo/bin")
 local path = vim.env.PATH or ""
