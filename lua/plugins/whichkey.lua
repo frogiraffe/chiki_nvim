@@ -14,6 +14,7 @@ return {
 					{ "<leader>b", group = "󰓩 [B]uffer" },
 					{ "<leader>c", group = "󰅩 [C]ode" },
 					{ "<leader>d", group = "󰆼 [D]atabase" },
+					{ "<leader>D", group = "󰃤 [D]ebug" },
 					{ "<leader>f", group = "󰍉 [F]ind" },
 					{ "<leader>g", group = "󰊢 [G]it" },
 					{ "<leader>n", group = "󰵅 [N]otifications" },

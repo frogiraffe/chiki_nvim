@@ -126,7 +126,7 @@ return {
 		},
 		config = function()
 			local tools = vim.tbl_keys(servers)
-			vim.list_extend(tools, { "bacon", "stylua", "sqlfluff" })
+			vim.list_extend(tools, { "bacon", "stylua", "sqlfluff", "debugpy", "codelldb", "js-debug-adapter" })
 			table.sort(tools)
 			local mti = require("mason-tool-installer")
 			mti.setup({ ensure_installed = tools, run_on_start = true })

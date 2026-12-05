@@ -31,6 +31,21 @@ Most language servers, formatters, and linters are installed automatically throu
 | **Docker** | `dockerls`, Docker Compose language service | LSP | Docker configuration |
 | **SQL** | Dadbod completion + `sqlfluff` diagnostics | `sqlfluff` | DB browser, saved queries, execution and schema completion |
 
+### Debugging
+
+`nvim-dap` with the `nvim-dap-view` panel; adapters are installed by Mason.
+
+| Language | Adapter | Start |
+|---|---|---|
+| **Python** | `debugpy` | `<F5>` on a file, `<leader>Dm` on a pytest test |
+| **Rust** | `codelldb` | `:RustLsp debuggables` |
+| **JavaScript / TypeScript** | `js-debug-adapter` | `<F5>` (launch file or attach to a node process) |
+
+```text
+<F5> continue   <F9> breakpoint   <F10> step over   <F11> step into   <F12> step out
+<leader>D...    conditional breakpoint, run to cursor, watch, evaluate, panel, terminate
+```
+
 ### Python
 
 Python deliberately runs two complementary LSPs:
