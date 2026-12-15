@@ -55,7 +55,9 @@ return {
 					end
 					vim.system({ "tmux", "show", "-gqv", "@restored-at" }, { text = true }, function(out)
 						local at = tonumber(vim.trim(out.stdout or ""))
-						if at and os.time() - at < 120 then
+						local age = at and os.time() - at
+						-- age < 0 means a stale stamp from a wrong boot-time clock: ignore it.
+						if age and age >= 0 and age < 120 then
 							vim.schedule(function() require("persisted").load() end)
 						end
 					end)
