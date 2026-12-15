@@ -60,6 +60,8 @@ return {
 				end
 			end
 
+			local LONG_LINE = 10000
+
 			local function attach(buf)
 				if not vim.api.nvim_buf_is_valid(buf) or not vim.api.nvim_buf_is_loaded(buf) then
 					return
@@ -74,8 +76,39 @@ return {
 					return
 				end
 
+				-- A single very long line (an inline script in a saved web page) stalls
+				-- the Treesitter highlighter on keypresses, even when the file passes
+				-- Snacks.bigfile's average-line-length gate. Such buffers keep LSP and
+				-- formatting and fall back to regex syntax; <leader>uT turns TS back on.
+				-- Checked once per buffer, so <leader>uT is not undone on BufWinEnter.
+				if vim.b[buf].long_line == nil then
+					vim.b[buf].long_line = false
+					for _, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+						if #line > LONG_LINE then
+							vim.b[buf].long_line = true
+							local function use_syntax()
+								if not vim.api.nvim_buf_is_valid(buf) then
+									return
+								end
+								if vim.treesitter.highlighter.active[buf] then
+									vim.treesitter.stop(buf)
+								end
+								vim.bo[buf].syntax = ft
+							end
+							use_syntax()
+							-- Snacks.quickfile starts TS on BufReadPost, after FileType: stop
+							-- it once more when the current event has finished.
+							vim.schedule(use_syntax)
+							return
+						end
+					end
+				end
+
 				if vim.treesitter.highlighter.active[buf] then
 					set_folds(buf)
+					return
+				end
+				if vim.b[buf].long_line then
 					return
 				end
 

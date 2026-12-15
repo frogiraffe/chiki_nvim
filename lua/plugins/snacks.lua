@@ -271,6 +271,32 @@ return {
 				Snacks.toggle.profiler_highlights():map("<leader>ph")
 			end,
 		})
+		-- Snacks.bigfile turns minified or huge files into the `bigfile` filetype
+		-- (no LSP, Treesitter or format). :BigfileOff gives the current buffer its
+		-- real filetype back, so <leader>cf and format-on-save work again.
+		vim.api.nvim_create_user_command("BigfileOff", function()
+			local buf = vim.api.nvim_get_current_buf()
+			if vim.bo[buf].filetype ~= "bigfile" then
+				Snacks.notify.info("Not in big file mode")
+				return
+			end
+			local ft = vim.filetype.match({ filename = vim.api.nvim_buf_get_name(buf) })
+			if not ft then
+				Snacks.notify.warn("Could not detect the real filetype")
+				return
+			end
+			vim.b[buf].completion = nil
+			vim.b[buf].minianimate_disable = nil
+			vim.b[buf].minihipatterns_disable = nil
+			vim.wo.statuscolumn = vim.go.statuscolumn
+			vim.wo.conceallevel = vim.go.conceallevel
+			if vim.fn.exists(":DoMatchParen") ~= 0 then
+				vim.cmd("DoMatchParen")
+			end
+			vim.bo[buf].filetype = ft
+			Snacks.notify.info(("Big file mode off: %s"):format(ft))
+		end, { desc = "Leave big file mode in this buffer" })
+
 		local function set_indent_hls()
 			vim.api.nvim_set_hl(0, "SnacksIndent1", { fg = "#E06C75" })
 			vim.api.nvim_set_hl(0, "SnacksIndent2", { fg = "#E5C07B" })

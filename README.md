@@ -171,7 +171,8 @@ Plugins are **lazy by default** (`defaults.lazy = true`), so every spec must dec
 - nvim-lint is the single linting engine (ALE was removed): linters are listed per filetype, skipped quietly when not installed, and run debounced.
 - `nvim-treesitter-textobjects` provides the queries behind mini.ai's `af`/`ac`/`ao` textobjects (no extra keymaps).
 - `:NvimUpdate` is a small command stub; `config/update.lua` is only required when it runs.
-- `Snacks.bigfile` is the **single** large-file gate; there is no competing low Treesitter size threshold.
+- `Snacks.bigfile` is the large-file gate; there is no competing low Treesitter size threshold. The one extra rule: a buffer with a line over 10,000 characters (an inline script in a saved web page) gets regex syntax instead of Treesitter highlighting, because such a line stalls the highlighter on keypresses; LSP and formatting stay on, and `<leader>uT` turns Treesitter back on.
+- `:BigfileOff` gives a buffer caught by `Snacks.bigfile` (for example a minified HTML page) its real filetype back, so LSP, Treesitter and formatting (`<leader>cf`) work in it.
 - Treesitter loads only for real files, not the empty dashboard path.
 - Aerial, Colorizer, Render Markdown, Dadbod, SQL linting, venv selection, Crates and Grug Far are demand/filetype loaded.
 - No duplicate Fidget/Noice LSP progress stack.
