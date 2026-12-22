@@ -25,7 +25,8 @@ vim.api.nvim_create_autocmd("VimResized", {
 vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight yanked text",
 	group = augroup("highlight_yank"),
-	callback = function() vim.hl.on_yank() end,
+	-- hl_op replaces on_yank from Neovim 0.13
+	callback = function() (vim.hl.hl_op or vim.hl.on_yank)() end,
 })
 
 -- Reopen files where they were last edited.
