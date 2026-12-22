@@ -149,6 +149,15 @@ return {
 		{ "<leader>sn", function() Snacks.picker.notifications() end, desc = "Notification History" },
 		{ "<leader>e", function() Snacks.explorer() end, desc = "File Explorer" },
 		{ "\\", function() Snacks.explorer() end, desc = "File Explorer" },
+		{
+			"<leader>E",
+			function()
+				-- like <leader>e, but also shows gitignored files and folders such as .cache
+				local exclude = vim.tbl_filter(function(p) return p ~= ".cache" end, Snacks.config.picker.exclude or {})
+				Snacks.explorer({ hidden = true, ignored = true, exclude = exclude })
+			end,
+			desc = "File Explorer (gitignored too)",
+		},
 		-- find
 		{ "<leader>fb", function() Snacks.picker.buffers() end, desc = "Buffers" },
 		{
@@ -197,7 +206,15 @@ return {
 		{ "<leader>sp", function() Snacks.picker.lazy() end, desc = "Search for Plugin Spec" },
 		{ "<leader>sq", function() Snacks.picker.qflist() end, desc = "Quickfix List" },
 		{ "<leader>sR", function() Snacks.picker.resume() end, desc = "Resume" },
-		{ "<leader>st", function() Snacks.picker.todo_comments() end, desc = "Todo Comments" },
+		{
+			"<leader>st",
+			function()
+				-- Loading the plugin registers the picker source; before any file is open it is not loaded.
+				require("todo-comments")
+				Snacks.picker.todo_comments()
+			end,
+			desc = "Todo Comments",
+		},
 		{ "<leader>su", function() Snacks.picker.undo() end, desc = "Undo History" },
 		{ "<leader>uC", function() Snacks.picker.colorschemes() end, desc = "Colorschemes" },
 		-- LSP

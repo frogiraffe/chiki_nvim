@@ -120,7 +120,7 @@ The config intentionally consolidates overlapping functionality:
 <leader>js    Split arguments
 ```
 
-`mini.operators` and Snacks keep Neovim 0.12's native `gr*` LSP mappings intact (`grr` opens Snacks LSP references; `gra`, `grn`, `gri`, `grt` remain reachable; `gX` opens URLs via `gx.nvim`; `<Esc><Esc>` exits `Snacks.terminal` insert mode so `<Esc>` passes through to TUIs). Its replace operator uses the leader namespace:
+`mini.operators` and Snacks keep Neovim 0.12's native `gr*` LSP mappings intact (`grr` opens Snacks LSP references; `gra`, `grn`, `gri`, `grt` remain reachable; `gX` opens URLs with Neovim's built-in handler; `<Esc><Esc>` exits `Snacks.terminal` insert mode so `<Esc>` passes through to TUIs). Its replace operator uses the leader namespace:
 
 ```text
 <leader>r{motion}    Replace text covered by a motion with a register

@@ -15,7 +15,8 @@ return {
 		"olimorris/persisted.nvim",
 		event = "BufReadPre",
 		opts = {
-			ignored_dirs = { "~", "/tmp" },
+			-- A plain "~" matches as a prefix and turned saving off for everything under home.
+			ignored_dirs = { { "~", exact = true }, "/tmp" },
 			should_save = function()
 				for _, buf in ipairs(vim.api.nvim_list_bufs()) do
 					if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buflisted and vim.bo[buf].buftype == "" then

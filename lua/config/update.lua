@@ -267,19 +267,15 @@ local function sync_clean_history(branch, local_sha, remote_ref, stash, dirty_pa
 
 		local function after_history_sync()
 			if next(overlap) ~= nil and stash then
-				local paths = sorted_keys(overlap)
-				local preview = table.concat(vim.list_slice(paths, 1, math.min(#paths, 6)), ", ")
-				if #paths > 6 then
-					preview = preview .. string.format(" (+%d more)", #paths - 6)
-				end
-
-				finish(branch, "Git history synced; overlapping local edits kept in " .. stash.ref)
+				finish(branch, "Git history synced; all uncommitted local edits kept in " .. stash.ref)
 				notify(
-					"Remote changed the same path(s) as your uncommitted edits, so the remote versions were kept and the local copies were not reapplied: "
-						.. preview
-						.. ". Inspect/recover them from "
+					"Remote changed the same path(s) as your uncommitted edits: "
+						.. table.concat(sorted_keys(overlap), ", ")
+						.. ". None of your uncommitted edits were reapplied; all of them are in "
 						.. stash.ref
-						.. ".",
+						.. ": "
+						.. table.concat(sorted_keys(dirty_paths), ", ")
+						.. ". Restore them with git stash apply.",
 					vim.log.levels.WARN
 				)
 				return
