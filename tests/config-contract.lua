@@ -53,12 +53,44 @@ assert(not snacks_src:match('"gr"%s*,.-nowait%s*=%s*true'), "snacks.lua must not
 assert(snacks_src:match('"grr"'), "snacks.lua should bind 'grr' for LSP references")
 assert(snacks_src:match('"<esc><esc>"'), "snacks.lua terminal mode should use <esc><esc>, not single <esc>")
 assert(not snacks_src:match('"%s*R%s*"'), "snacks.lua picker.exclude must not globally hide R/")
-assert(snacks_src:match("ColorScheme"), "snacks.lua must re-apply SnacksIndent highlights on ColorScheme")
 
 local lsp_src = read("lua/plugins/lsp.lua")
 assert(lsp_src:match("bacon_ls%s*=%s*{%s*init_options"), "bacon_ls must configure init_options, not settings")
 
--- 8. Clipboard routing contract: inside TMUX -> "tmux" + unnamedplus; bare SSH -> "osc52" + "".
+-- 8. Theme contract: whatever palette the wallpaper gives, every syntax role is
+-- readable (4.5:1, comments 3:1) on the background and on raised surfaces, the
+-- roles keep distinct colors, and it repaints on SIGUSR1 and ColorScheme.
+local theme = require("config.theme")
+local roles = { "keyword", "func", "type", "string", "constant", "parameter", "special" }
+for _, anchors in ipairs({
+	{ "#121414", "#e3e2e3", "#aaccd7" },
+	{ "#1a1110", "#f1dfdc", "#ffb4a8" },
+	{ "#10140f", "#e0e4da", "#a1d494" },
+	{ "#faf9fd", "#1a1c1e", "#2b638b" },
+	{ "#fff8f6", "#231917", "#8f4c38" },
+	{ "#000000", "#ffffff", "#ff0000" },
+	{ "#ffffff", "#000000", "#ffee00" },
+}) do
+	local bg = anchors[1]
+	local c = theme.palette(unpack(anchors))
+	local seen = {}
+	for _, role in ipairs(vim.list_extend({ "fg", "property", "muted", "accent" }, roles)) do
+		for _, under in ipairs({ bg, c.surface }) do
+			assert(theme.contrast(c[role], under) >= 4.5, ("%s unreadable on %s: %s"):format(role, under, c[role]))
+		end
+	end
+	assert(theme.contrast(c.faint, bg) >= 3, "comment color unreadable on " .. bg)
+	for _, role in ipairs(roles) do
+		assert(not seen[c[role]] and c[role] ~= c.fg, ("%s repeats a color on %s"):format(role, bg))
+		seen[c[role]] = true
+	end
+end
+local theme_src = read("lua/config/theme.lua")
+assert(theme_src:match('"ColorScheme"'), "theme.lua must repaint on ColorScheme")
+assert(theme_src:match('pattern = "SIGUSR1"'), "theme.lua must repaint on SIGUSR1")
+assert(read("init.lua"):match('require%("config%.theme"%)%.setup%(%)'), "init.lua must set the theme up")
+
+-- 9. Clipboard routing contract: inside TMUX -> "tmux" + unnamedplus; bare SSH -> "osc52" + "".
 local function test_clipboard(env_tmux, env_ssh)
 	local orig_tmux, orig_ssh, orig_tty = vim.env.TMUX, vim.env.SSH_CONNECTION, vim.env.SSH_TTY
 	vim.env.TMUX = env_tmux

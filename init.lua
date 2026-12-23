@@ -19,13 +19,12 @@ vim.g.have_nerd_font = true
 -- setup deterministic (PATH, UI options, clipboard behaviour, etc.).
 require("config.options")
 require("config.lazy")
+require("config.theme").setup()
 require("config.keymaps")
 require("config.autocmds")
 
 -- :NvimUpdate is rarely used, so its implementation is only required on first
 -- invocation instead of being parsed on every startup.
-vim.api.nvim_create_user_command("NvimUpdate", function()
-	require("config.update").update()
-end, {
+vim.api.nvim_create_user_command("NvimUpdate", function() require("config.update").update() end, {
 	desc = "Safely sync this Neovim config with GitHub without reviving stale machine edits",
 })

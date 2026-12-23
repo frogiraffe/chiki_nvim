@@ -8,8 +8,9 @@ return {
 		dashboard = {
 			enabled = true,
 			sections = {
-				{ section = "header" },
+				function() return require("config.dashboard").header() end,
 				{ section = "keys", gap = 1, padding = 1 },
+				function() return require("config.dashboard").changes() end,
 				{
 					pane = 2,
 					icon = " ",
@@ -19,18 +20,6 @@ return {
 					padding = 1,
 				},
 				{ pane = 2, icon = " ", title = "Projects", section = "projects", indent = 2, padding = 1 },
-				{
-					pane = 2,
-					icon = " ",
-					title = "Git Status",
-					section = "terminal",
-					enabled = function() return Snacks.git.get_root() ~= nil end,
-					cmd = "git status --short --branch --renames",
-					height = 5,
-					padding = 1,
-					ttl = 5 * 60,
-					indent = 3,
-				},
 				{ section = "startup" },
 			},
 		},
@@ -52,7 +41,6 @@ return {
 					arrow = "─",
 				},
 				only_current = false,
-				hl = { "SnacksIndent1", "SnacksIndent2", "SnacksIndent3", "SnacksIndent4", "SnacksIndent5" },
 			},
 		},
 		image = { enabled = true },
@@ -69,7 +57,12 @@ return {
 					gf = {
 						"gf",
 						function(self)
-							local f = vim.fn.findfile(vim.fn.expand("<cfile>"), "**")
+							local f = vim.fn.expand("<cfile>")
+							-- The recursive search walks the whole cwd (slow in $HOME), so it
+							-- runs only when the path as written is not a file.
+							if vim.fn.filereadable(f) == 0 then
+								f = vim.fn.findfile(f, "**")
+							end
 							if f == "" then
 								Snacks.notify.warn("No file under cursor")
 								return
@@ -313,18 +306,5 @@ return {
 			vim.bo[buf].filetype = ft
 			Snacks.notify.info(("Big file mode off: %s"):format(ft))
 		end, { desc = "Leave big file mode in this buffer" })
-
-		local function set_indent_hls()
-			vim.api.nvim_set_hl(0, "SnacksIndent1", { fg = "#E06C75" })
-			vim.api.nvim_set_hl(0, "SnacksIndent2", { fg = "#E5C07B" })
-			vim.api.nvim_set_hl(0, "SnacksIndent3", { fg = "#61AFEF" })
-			vim.api.nvim_set_hl(0, "SnacksIndent4", { fg = "#D19A66" })
-			vim.api.nvim_set_hl(0, "SnacksIndent5", { fg = "#98C379" })
-		end
-		set_indent_hls()
-		vim.api.nvim_create_autocmd("ColorScheme", {
-			group = vim.api.nvim_create_augroup("chiki_snacks_indent_hl", { clear = true }),
-			callback = set_indent_hls,
-		})
 	end,
 }

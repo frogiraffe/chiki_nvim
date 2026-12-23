@@ -15,6 +15,17 @@ The configuration uses `lazy.nvim` directly. It adopts LazyVim's structure and l
 
 Most language servers, formatters, and linters are installed automatically through Mason.
 
+## Look
+
+`lua/config/theme.lua` paints syntax and UI from three colors: background, foreground and accent.
+
+- On Noctalia machines they come from the wallpaper palette (`lua/matugen.lua`, generated outside this repo). The look is repainted on every wallpaper change (`SIGUSR1`), and `'background'` follows a light palette.
+- Without Noctalia they come from the `minisummer` colorscheme. Another colorscheme picked with `<leader>uC` is left as it is.
+- Syntax roles (keyword, function, type, string, constant, parameter) keep their own hues, leaning slightly toward the accent; plain variables stay in the foreground color. Text is kept at 4.5:1 contrast or better, comments at 3:1.
+- The editor has no background of its own, so the terminal's transparency shows through (Neovide keeps a solid one). Floats are a raised surface with a thin border; titles, the mode and the cursor position are pills.
+
+The start screen greets you with the current project and date, and lists the files Git reports as changed (press the number to open one) above recent files and projects.
+
 ## Language & Workflow Stack
 
 | Area | Intelligence / Diagnostics | Formatting | Extra workflow |
@@ -151,8 +162,11 @@ Aerial remains available but is loaded only when requested:
 │   │   ├── options.lua       # Core editor/environment options
 │   │   ├── keymaps.lua       # Global mappings
 │   │   ├── autocmds.lua      # Core lifecycle/filetype behavior
+│   │   ├── theme.lua         # Syntax hues and UI colors, derived at run time
+│   │   ├── dashboard.lua     # Start screen greeting and changed files
 │   │   ├── sql.lua           # Shared SQLFluff dialect resolution
 │   │   └── update.lua        # :NvimUpdate (required only when the command runs)
+│   ├── lualine/themes/       # Statusline theme fed by theme.lua
 │   └── plugins/              # Modular lazy.nvim plugin specs
 └── lazy-lock.json
 ```

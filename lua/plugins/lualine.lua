@@ -17,7 +17,7 @@ return {
 			require("lualine").setup({
 				options = {
 					icons_enabled = true,
-					theme = "auto",
+					theme = "glass",
 					section_separators = { left = "", right = "" },
 					component_separators = { left = "", right = "" },
 					disabled_filetypes = {
@@ -44,6 +44,8 @@ return {
 							-- "CursorMoved",
 							-- "CursorMovedI",
 							"ModeChanged",
+							"RecordingEnter",
+							"RecordingLeave",
 						},
 					},
 				},
@@ -68,7 +70,23 @@ return {
 						"diagnostics",
 					},
 					lualine_c = { "filename" },
-					lualine_x = { "encoding", "fileformat", "filetype" },
+					lualine_x = {
+						-- noice hides the built-in "recording @q" message.
+						{
+							function() return "● @" .. vim.fn.reg_recording() end,
+							cond = function() return vim.fn.reg_recording() ~= "" end,
+							color = "DiagnosticError",
+						},
+						-- Only worth the space when unusual.
+						{
+							"encoding",
+							cond = function()
+								return (vim.bo.fileencoding or "") ~= "utf-8" and vim.bo.fileencoding ~= ""
+							end,
+						},
+						{ "fileformat", cond = function() return vim.bo.fileformat ~= "unix" end },
+						"filetype",
+					},
 					lualine_y = { "progress" },
 					lualine_z = { "location" },
 				},
