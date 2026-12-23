@@ -339,12 +339,15 @@ end
 
 local busy = false
 
---- Repaint from Noctalia's palette; without Noctalia, from the colorscheme.
+--- Repaint from Noctalia's palette. False when there is none.
 local function from_wallpaper()
 	local base16 = package.loaded["base16-colorscheme"]
 	local colors = base16 and base16.colors
-	if not colors then
-		return false
+	-- A half-written or unrendered palette must not stop the rest of the config.
+	for _, key in ipairs({ "base00", "base05", "base0D" }) do
+		if not (colors and tostring(colors[key]):match("^#%x%x%x%x%x%x$")) then
+			return false
+		end
 	end
 	-- A light wallpaper needs 'background' to follow, or plugins keep their dark
 	-- variants. Setting it reloads the colorscheme, so run matugen again after.
@@ -359,6 +362,7 @@ local function from_wallpaper()
 	return true
 end
 
+--- Without Noctalia, the colorscheme's own three colors.
 local function from_colorscheme()
 	local function color(group, key)
 		local value = vim.api.nvim_get_hl(0, { name = group, link = false })[key]
@@ -401,7 +405,15 @@ function M.setup()
 		group = group,
 		pattern = BASE_SCHEME,
 		callback = function()
-			if not busy then
+			if busy then
+				return
+			end
+			-- Reloading the base scheme (or leaving the colorscheme picker) wiped the
+			-- wallpaper's groups; the palette file brings them back.
+			busy = true
+			pcall(function() require("matugen").setup() end)
+			busy = false
+			if not from_wallpaper() then
 				from_colorscheme()
 			end
 		end,
@@ -411,7 +423,17 @@ function M.setup()
 	vim.api.nvim_create_autocmd("Signal", {
 		group = group,
 		pattern = "SIGUSR1",
-		callback = function() vim.defer_fn(from_wallpaper, 50) end,
+		callback = function()
+			vim.defer_fn(function()
+				local scheme = vim.g.colors_name
+				if scheme and scheme ~= BASE_SCHEME then
+					-- matugen has just painted over the colorscheme you chose.
+					vim.cmd.colorscheme(scheme)
+				else
+					from_wallpaper()
+				end
+			end, 50)
+		end,
 	})
 end
 

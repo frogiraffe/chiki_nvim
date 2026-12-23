@@ -3,6 +3,7 @@
 local M = {}
 
 local MAX_CHANGES = 6
+local PATH_WIDTH = 50 -- a pane is 60 wide: indent, state and key take the rest
 
 function M.header()
 	local hour = tonumber(os.date("%H"))
@@ -25,18 +26,42 @@ function M.header()
 end
 
 -- git runs off the startup path; the screen is redrawn once its answer arrives.
-local changes, requested = {}, nil
+-- `asked` is the project of the last question; it is cleared when a start screen
+-- closes, so the next one asks again.
+local changes, shown_root, asked = {}, nil, nil
+
+vim.api.nvim_create_autocmd("User", {
+	group = vim.api.nvim_create_augroup("chiki_dashboard", { clear = true }),
+	pattern = "SnacksDashboardClosed",
+	callback = function() asked = nil end,
+})
 
 local function request(root)
-	requested = root
+	asked = root
+	-- No optional locks: an agent may be committing in the same project right now.
 	vim.system(
-		{ "git", "-C", root, "-c", "core.quotePath=false", "status", "--porcelain", "--no-renames" },
-		{ text = true },
+		{ "git", "--no-optional-locks", "-C", root, "status", "--porcelain", "-z", "--no-renames" },
+		{ timeout = 10000 },
 		vim.schedule_wrap(function(result)
-			changes = result.code == 0 and vim.split(result.stdout, "\n", { trimempty = true }) or {}
+			if asked ~= root then
+				return
+			end
+			changes = result.code == 0 and vim.split(result.stdout, "\0", { plain = true, trimempty = true }) or {}
 			Snacks.dashboard.update()
 		end)
 	)
+end
+
+--- Cuts a long path from the left, so the file name and the key beside it stay visible.
+local function fit(path, width)
+	path = path:gsub("%c", "?")
+	if vim.fn.strdisplaywidth(path) <= width then
+		return path
+	end
+	while vim.fn.strdisplaywidth(path) > width - 1 do
+		path = vim.fn.strcharpart(path, 1)
+	end
+	return "…" .. path
 end
 
 function M.changes()
@@ -44,8 +69,10 @@ function M.changes()
 	if not root then
 		return {}
 	end
-	if requested ~= root then
-		changes = {}
+	if asked ~= root then
+		if shown_root ~= root then
+			changes, shown_root = {}, root
+		end
 		request(root)
 	end
 	if #changes == 0 then
@@ -56,12 +83,12 @@ function M.changes()
 	local title = ("Changed (%d)"):format(#changes)
 	local items = { { icon = " ", title = title, pane = 2 } }
 	for i = 1, shown do
-		local state, path = changes[i]:sub(1, 2), changes[i]:sub(4):gsub('^"(.*)"$', "%1")
+		local state, path = changes[i]:sub(1, 2), changes[i]:sub(4)
 		items[#items + 1] = {
 			pane = 2,
 			indent = 2,
 			autokey = true,
-			desc = { { vim.trim(state) .. " ", hl = "special", width = 3 }, { path, hl = "file" } },
+			desc = { { vim.trim(state) .. " ", hl = "special", width = 3 }, { fit(path, PATH_WIDTH), hl = "file" } },
 			action = function() vim.cmd.edit(vim.fn.fnameescape(root .. "/" .. path)) end,
 		}
 	end
