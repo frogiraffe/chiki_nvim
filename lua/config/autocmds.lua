@@ -107,3 +107,12 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		vim.fn.mkdir(vim.fn.fnamemodify(file, ":p:h"), "p")
 	end,
 })
+
+-- Undo history on disk keeps every old text of a file, so a key removed from an
+-- .env file would stay readable there. Undo still works while the file is open.
+vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "BufFilePost" }, {
+	desc = "Keep no undo file for env files",
+	group = augroup("env_no_undofile"),
+	pattern = { ".env", ".env.*", "*.env" },
+	callback = function() vim.opt_local.undofile = false end,
+})
