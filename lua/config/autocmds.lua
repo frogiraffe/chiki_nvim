@@ -76,13 +76,12 @@ vim.api.nvim_create_autocmd("FileType", {
 
 -- Code stays unwrapped globally; prose gets comfortable reading defaults.
 vim.api.nvim_create_autocmd("FileType", {
-	desc = "Wrap and spell-check prose",
+	desc = "Wrap prose",
 	group = augroup("prose"),
 	pattern = { "markdown", "text", "gitcommit" },
 	callback = function()
 		vim.opt_local.wrap = true
 		vim.opt_local.linebreak = true
-		vim.opt_local.spell = true
 	end,
 })
 
