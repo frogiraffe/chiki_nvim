@@ -95,7 +95,25 @@ return {
 		},
 	},
 
-	{ "nvim-mini/mini.bracketed", event = "VeryLazy", opts = {} },
+	{
+		"nvim-mini/mini.bracketed",
+		event = "VeryLazy",
+		config = function()
+			require("mini.bracketed").setup()
+			-- Its comment jumps take ]c / [c, which in a diff window must stay Vim's
+			-- next / previous change.
+			for key, direction in pairs({ ["]c"] = "forward", ["[c"] = "backward" }) do
+				local comment = "<Cmd>lua MiniBracketed.comment('" .. direction .. "')<CR>"
+				vim.keymap.set({ "n", "x", "o" }, key, function()
+					if vim.wo.diff then
+						return key
+					end
+					-- Linewise for an operator, as mini.bracketed maps it.
+					return vim.api.nvim_get_mode().mode:sub(1, 2) == "no" and "V" .. comment or comment
+				end, { expr = true, desc = "Change (diff) or comment " .. direction })
+			end
+		end,
+	},
 	{ "nvim-mini/mini.diff", event = "VeryLazy", opts = {} },
 
 	-- mini.splitjoin replaces treesj and keeps the old keymaps.
