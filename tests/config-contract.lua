@@ -260,5 +260,44 @@ assert(send_src:match('"paste%-buffer", "%-p"'), "agent-send must use a brackete
 assert(send_src:match('startswith%(waiting, "ask"%)'), "agent-send must refuse while the agent asks")
 assert(vim.fn.maparg("<leader>a", "n") ~= "" and vim.fn.maparg("<leader>a", "x") ~= "", "<leader>a missing")
 
+-- 17. Undo history lives under state; what the old cache folder holds moves there once,
+-- newer copies winning, except env files.
+local dirs = { state = vim.fn.tempname(), cache = vim.fn.tempname() }
+local old_dir, new_dir = dirs.cache .. "/undo/", dirs.state .. "/undo/"
+vim.fn.mkdir(old_dir, "p")
+vim.fn.mkdir(new_dir, "p")
+for _, name in ipairs({ "%p%a.lua", "%p%b.lua", "%p%.env", "%p%.env.local", "%p%prod.env" }) do
+	vim.fn.writefile({ "old" }, old_dir .. name)
+end
+vim.fn.writefile({ "stale" }, new_dir .. "%p%b.lua")
+vim.uv.fs_utime(new_dir .. "%p%b.lua", 1000, 1000)
+local stdpath = vim.fn.stdpath
+vim.fn.stdpath = function(what) return dirs[what] or stdpath(what) end
+dofile(root .. "/lua/config/options.lua")
+dofile(root .. "/lua/config/options.lua")
+assert(vim.o.undodir == new_dir, "undo history must live under stdpath('state')")
+vim.fn.stdpath = stdpath
+for _, name in ipairs({ "%p%a.lua", "%p%b.lua" }) do
+	assert(vim.fn.readfile(new_dir .. name)[1] == "old", name .. " history was not moved")
+	assert(not vim.uv.fs_stat(old_dir .. name), name .. " is still under the cache")
+end
+for _, name in ipairs({ "%p%.env", "%p%.env.local", "%p%prod.env" }) do
+	assert(not vim.uv.fs_stat(new_dir .. name), name .. " must not be carried over")
+end
+vim.fn.delete(dirs.state, "rf")
+vim.fn.delete(dirs.cache, "rf")
+
+-- 18. Templates get the syntax of what they produce and keep their filetype.
+vim.cmd("filetype on")
+for name, syntax in pairs({ ["x.kdl.tmpl"] = "kdl", ["x.sh.tmpl"] = "sh", ["y.toml.tmpl"] = "toml" }) do
+	vim.cmd.edit(vim.fn.tempname() .. name)
+	assert(vim.wait(500, function() return vim.bo.syntax == syntax end), name .. " syntax: " .. vim.bo.syntax)
+	assert(vim.bo.filetype ~= syntax, name .. " must not take the filetype")
+end
+local treesitter_src = read("lua/plugins/treesitter.lua")
+for _, parser in ipairs({ "fish", "kdl", "luau", "scss" }) do
+	assert(treesitter_src:match('"' .. parser .. '",'), parser .. " parser missing")
+end
+
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

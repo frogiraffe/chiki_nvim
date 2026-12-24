@@ -108,6 +108,25 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 	end,
 })
 
+-- chezmoi and other templates keep the filetype "template", so no language server or
+-- formatter touches them; only the colours follow the name without .tmpl.
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+	desc = "Highlight templates as the file they produce",
+	group = augroup("template_syntax"),
+	pattern = "*.tmpl",
+	-- Scheduled: during the read, shell detection gives up because a filetype was
+	-- already set, and the "template" filetype sets its own syntax first.
+	callback = vim.schedule_wrap(function(event)
+		if not vim.api.nvim_buf_is_valid(event.buf) then
+			return
+		end
+		local filetype = vim.filetype.match({ filename = (event.match:gsub("%.tmpl$", "")), buf = event.buf })
+		if filetype then
+			vim.bo[event.buf].syntax = filetype
+		end
+	end),
+})
+
 -- Undo history on disk keeps every old text of a file, so a key removed from an
 -- .env file would stay readable there. Undo still works while the file is open.
 vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "BufFilePost" }, {

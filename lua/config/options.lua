@@ -9,9 +9,24 @@ vim.g.loaded_perl_provider = 0
 vim.g.loaded_python3_provider = 0
 vim.g.loaded_ruby_provider = 0
 
--- Persistent undo
-local undo_dir = vim.fn.stdpath("cache") .. "/undo/"
+-- Persistent undo, under state: a cache clean-up must not take the history with it.
+local undo_dir = vim.fn.stdpath("state") .. "/undo/"
 vim.fn.mkdir(undo_dir, "p")
+-- It used to live under the cache. Move file by file, as the new folder may already
+-- exist; the newer history of a file wins. Env files' old history is not carried over.
+local old_undo_dir = vim.fn.stdpath("cache") .. "/undo/"
+for name in vim.fs.dir(old_undo_dir) do
+	local file = name:match("[^%%]*$") -- the name is the full path with % for /
+	local env = file:match("%.env$") or file == ".env" or file:match("^%.env%.")
+	local from, to = old_undo_dir .. name, undo_dir .. name
+	local old, new = vim.uv.fs_stat(from), vim.uv.fs_stat(to)
+	if not env and old and (not new or old.mtime.sec > new.mtime.sec) then
+		-- rename cannot cross file systems
+		if not vim.uv.fs_rename(from, to) and vim.uv.fs_copyfile(from, to) then
+			vim.uv.fs_unlink(from)
+		end
+	end
+end
 opt.undodir = undo_dir
 opt.undofile = true
 opt.undolevels = 10000

@@ -150,6 +150,12 @@ Vim keys keep working with the Turkish (Q) layout on: in normal, visual and oper
 
 Limits: searching `istanbul` does not match `İSTANBUL`; the key that types `"` on a US keyboard types a plain `i` in Turkish and cannot stand for a quote.
 
+## Templates and undo history
+
+`*.tmpl` files (chezmoi and the like) are highlighted as the file they produce (`x.kdl.tmpl` as KDL) but keep the filetype `template`, so no language server or formatter touches them.
+
+Undo history is kept in `~/.local/state/nvim/undo`, so clearing the cache no longer deletes it; what was under `~/.cache/nvim/undo` is moved on the first start. `.env` files get no undo file.
+
 ## Editing & Navigation
 
 The config intentionally consolidates overlapping functionality:
