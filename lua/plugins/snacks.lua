@@ -154,6 +154,10 @@ return {
 		{
 			"<leader>-",
 			function()
+				if vim.fn.executable("yazi") ~= 1 then
+					Snacks.notify.warn("yazi is not installed")
+					return
+				end
 				local chosen = vim.fn.tempname()
 				local name = vim.api.nvim_buf_get_name(0)
 				local start = vim.uv.fs_stat(name) and name or vim.fn.getcwd()
@@ -167,7 +171,10 @@ return {
 							return
 						end
 						for _, file in ipairs(vim.fn.readfile(chosen)) do
-							vim.cmd.edit(vim.fn.fnameescape(file))
+							-- :edit on the file already shown would reload it and ask about unsaved changes.
+							if vim.uv.fs_realpath(file) ~= vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)) then
+								vim.cmd.edit(vim.fn.fnameescape(file))
+							end
 						end
 						vim.fn.delete(chosen)
 					end)

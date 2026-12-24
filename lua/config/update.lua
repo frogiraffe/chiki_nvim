@@ -135,6 +135,26 @@ local function question(branch, published, files, commits, remark)
 	return vim.fn.confirm(table.concat(text, "\n"), "&Send\n&Keep here", 2) == 1
 end
 
+-- Are the installed plugins other versions than lazy-lock.json names? Asked at every end, also a
+-- failed one: the versions may have come with an earlier run.
+local function plugins_differ()
+	local read, lock = pcall(
+		function() return vim.json.decode(table.concat(vim.fn.readfile(config_dir .. "/lazy-lock.json"), "\n")) end
+	)
+	for name, pin in pairs(read and lock or {}) do
+		local dir = vim.fn.stdpath("data") .. "/lazy/" .. name
+		if not vim.uv.fs_stat(dir) then
+			return true
+		end
+		local commit = try({ "-C", dir, "rev-parse", "HEAD" })
+		if commit and commit ~= pin.commit then
+			return true
+		end
+	end
+	return false
+end
+
+-- Returns what to tell in the end, and its level when it is a warning.
 local function update()
 	local branch = git({ "branch", "--show-current" })
 	if branch == "" then
@@ -144,15 +164,8 @@ local function update()
 	git({ "fetch", "--prune", "origin" }, NETWORK)
 	local remote = "refs/remotes/origin/" .. branch
 	local published = try({ "rev-parse", "--quiet", "--verify", remote }) ~= nil
-	local next_step = "Restart Neovim to load changes."
 	if published and not try({ "merge-base", "--is-ancestor", remote, "HEAD" }) then
-		local before = git({ "rev-parse", "HEAD" })
 		pull(remote)
-		if not try({ "diff", "--quiet", before, "HEAD", "--", "lazy-lock.json" }) then
-			-- In this order: a restart that installs a new plugin writes the old versions of the
-			-- others back into lazy-lock.json.
-			next_step = "Plugin versions changed: run :Lazy restore, then restart Neovim."
-		end
 	end
 
 	local remark
@@ -167,10 +180,10 @@ local function update()
 			)
 		)
 		if published and #files + #commits == 0 then
-			return notify("Up to date with GitHub, nothing to send. " .. next_step)
+			return "Up to date with GitHub, nothing to send."
 		end
 		if not question(branch, published, files, commits, remark) then
-			return notify("Up to date with GitHub. Nothing was sent; your changes stay on this computer. " .. next_step)
+			return "Up to date with GitHub. Nothing was sent; your changes stay on this computer."
 		end
 
 		refuse_staged()
@@ -187,19 +200,17 @@ local function update()
 			if commit ~= head then
 				-- The files are already as they were sent; only the branch and what is staged follow.
 				if not try({ "update-ref", "-m", "NvimUpdate", "refs/heads/" .. branch, commit, head }) then
-					return notify(
-						"Sent to GitHub: "
-							.. commit:sub(1, 7)
-							.. ", but a commit was added here meanwhile. Run :NvimUpdate once more to join the two.",
+					return "Sent to GitHub: "
+						.. commit:sub(1, 7)
+						.. ", but a commit was added here meanwhile. Run :NvimUpdate once more to join the two.",
 						vim.log.levels.WARN
-					)
 				end
 				git({ "reset", "--quiet" })
 			end
 			if not published then
 				git({ "branch", "--quiet", "--set-upstream-to=origin/" .. branch })
 			end
-			return notify("Sent to GitHub: " .. commit:sub(1, 7) .. ". " .. next_step)
+			return "Sent to GitHub: " .. commit:sub(1, 7) .. "."
 		end
 		remark = "A commit was added while this question was open."
 	end
@@ -212,11 +223,16 @@ function M.update()
 	running = true
 	notify("Asking GitHub for the newest config…")
 	coroutine.wrap(function()
-		local ok, err = pcall(update)
-		running = false
-		if not ok then
-			notify(err, vim.log.levels.ERROR)
+		local ok, message, level = pcall(update)
+		if plugins_differ() then
+			-- In this order: a restart that installs a new plugin writes the old versions of the
+			-- others back into lazy-lock.json.
+			message = message .. "\nPlugin versions differ from lazy-lock.json: run :Lazy restore, then restart Neovim."
+		elseif ok then
+			message = message .. " Restart Neovim to load changes."
 		end
+		running = false
+		notify(message, ok and level or not ok and vim.log.levels.ERROR or nil)
 	end)()
 end
 

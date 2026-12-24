@@ -25,7 +25,7 @@ sh([[git init -q --bare -b master hub.git && git clone -q hub.git here 2>/dev/nu
 	git clone -q ../hub.git ../other]])
 local here = work .. "/here"
 local stdpath = vim.fn.stdpath
-vim.fn.stdpath = function(what) return what == "config" and here or stdpath(what) end
+vim.fn.stdpath = function(what) return ({ config = here, data = work .. "/data" })[what] or stdpath(what) end
 
 local asked, answer, said, while_asked
 local questions = 0
@@ -152,11 +152,30 @@ sh("rm same && git checkout -q b && : >.git/info/exclude", here)
 update(1)
 
 -- New plugin versions have to be put in place before the restart.
-theirs("echo '{}' >lazy-lock.json")
+local plugin = work .. "/data/lazy/one.nvim"
+sh("mkdir -p " .. plugin .. " && cd " .. plugin .. " && git init -q && git commit -q --allow-empty -m old")
+local function pin(commit) return ([[printf '{"one.nvim":{"commit":"%s"}}' >lazy-lock.json]]):format(commit) end
+local old = sh("git rev-parse HEAD", plugin)
+local function hinted() return said:find(":Lazy restore, then restart", 1, true) ~= nil end
+theirs(pin(old))
 update(1)
-assert(said:find(":Lazy restore, then restart", 1, true), "new plugin versions were not mentioned: " .. said)
+assert(not hinted(), "the installed versions were called others: " .. said)
+sh("git commit -q --allow-empty -m new", plugin)
+local new = sh("git rev-parse HEAD", plugin)
+sh("git reset -q --hard " .. old, plugin)
+theirs(pin(new))
+-- Also when the sending fails after the pull, and in the run after that one.
+sh("echo unsent >unsent", here)
+vim.fn.writefile({ "#!/bin/sh", "exit 1" }, work .. "/hub.git/hooks/pre-receive")
+sh("chmod +x hub.git/hooks/pre-receive")
 update(1)
-assert(not said:find(":Lazy restore", 1, true), "the same versions were mentioned again: " .. said)
+assert(said:find("git push", 1, true) and hinted(), "after a failed push the versions were not mentioned: " .. said)
+sh("rm hub.git/hooks/pre-receive")
+update(1)
+assert(said:find("Sent to GitHub", 1, true) and hinted(), "in the next run neither: " .. said)
+sh("git reset -q --hard " .. new, plugin)
+update(1)
+assert(not hinted(), "after the restore they are still mentioned: " .. said)
 
 -- Names are shown as they are, and no tag goes along.
 sh("git config push.followTags true && git tag -a -m hidden hidden-tag && echo x >'z '", here)

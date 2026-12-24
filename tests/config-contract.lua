@@ -88,17 +88,38 @@ for _, key in ipairs({ "<leader>w", "<leader>y" }) do
 	assert(vim.fn.maparg(key, "s") == "" and vim.fn.maparg(key, "x") ~= "", key .. " is active in Select mode")
 end
 
+-- lazy.nvim cannot read every pkg.json and then skips all build steps in silence.
+assert(lazy_src:match('sources = { "lazy", "rockspec" }'), "lazy.nvim must not read packspec files")
+
+-- rust-analyzer's own diagnostics: off in a Cargo project (bacon-ls), on for a single file.
+dofile(root .. "/lua/plugins/rustacean.lua")[1].init()
+package.loaded["rustaceanvim.config.server"] = {
+	load_rust_analyzer_settings = function(_, opts) return vim.deepcopy(opts.default_settings) end,
+}
+local crate = vim.fn.tempname()
+vim.fn.mkdir(crate, "p")
+local rust = vim.g.rustaceanvim.server
+local function rust_diagnostics() return rust.settings(crate, rust.default_settings)["rust-analyzer"].diagnostics end
+assert(rust_diagnostics() == nil, "a single Rust file lost its diagnostics")
+vim.fn.writefile({}, crate .. "/Cargo.toml")
+assert(rust_diagnostics().enable == false, "Cargo errors are shown twice")
+package.loaded["rustaceanvim.config.server"] = nil
+vim.fn.delete(crate, "rf")
+
 -- SQLFluff has to know the file: it looks for the project's settings from there.
 package.loaded.lint = { linters = { sqlfluff = {} }, _resolve_linter_by_ft = function() return { "sqlfluff" } end }
 local linted
 package.loaded.lint.try_lint = function() linted = package.loaded.lint.linters.sqlfluff.args end
 local is_executable = vim.fn.executable
 vim.fn.executable = function(name) return name == "sqlfluff" and 1 or is_executable(name) end
-vim.api.nvim_buf_set_name(0, "/tmp/some project/query.sql")
+vim.api.nvim_buf_set_name(0, vim.fn.fnamemodify(root, ":p") .. "query.sql")
 vim.bo.filetype = "sql"
 dofile(root .. "/lua/plugins/lint.lua")[1].config()
 assert(vim.wait(1000, function() return linted ~= nil end), "SQLFluff did not run")
-assert(table.concat(linted, " "):find("--stdin-filename /tmp/some project/query.sql -", 1, true), vim.inspect(linted))
+assert(
+	table.concat(linted, " "):find("--stdin-filename " .. vim.api.nvim_buf_get_name(0) .. " -", 1, true),
+	vim.inspect(linted)
+)
 vim.fn.executable = is_executable
 vim.api.nvim_del_augroup_by_name("chiki_lint")
 package.loaded.lint = nil

@@ -36,6 +36,9 @@ require("lazy").setup({
 	-- None of the current plugins require LuaRocks. Disabling this prevents Lazy
 	-- from provisioning/checking hererocks and keeps :checkhealth clean.
 	rocks = { enabled = false },
+	-- Not "packspec": lazy.nvim stops at a plugin whose pkg.json lists its dependencies the newer
+	-- way (nvim-dap-view), without a word: no build step runs, and a first start fails.
+	pkg = { sources = { "lazy", "rockspec" } },
 	install = { colorscheme = { "minisummer", "habamax" } },
 	-- Nothing showed the hourly background check; :Lazy check asks when wanted.
 	checker = {

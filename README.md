@@ -77,7 +77,7 @@ The selected environment is applied to the Neovim process and Python LSP workflo
 Rust diagnostics are split intentionally:
 
 - `rust-analyzer` / Rustaceanvim provides language intelligence.
-- `bacon-ls` owns the diagnostics: it runs Clippy on save. rust-analyzer shows none of its own, so nothing appears twice.
+- `bacon-ls` owns the diagnostics: in a Cargo project it runs Clippy on save. rust-analyzer shows its own only in a file without one, so nothing appears twice.
 - `crates.nvim` adds dependency/version intelligence inside `Cargo.toml`.
 - `tombi` provides TOML language support.
 

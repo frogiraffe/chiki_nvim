@@ -97,7 +97,7 @@ local servers = {
 	},
 	emmet_language_server = {},
 	bashls = {},
-	clangd = {},
+	clangd = { capabilities = { offsetEncoding = { "utf-16" } } }, -- as for all servers, see below
 	gopls = {},
 	dockerls = {},
 	docker_compose_language_service = {},

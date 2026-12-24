@@ -31,7 +31,7 @@ local conditions = {
 		table.insert(args, "--format=json")
 		-- The project's .sqlfluff is looked up from the file, not from Neovim's folder.
 		local name = vim.api.nvim_buf_get_name(buf)
-		if name ~= "" then
+		if name ~= "" and vim.uv.fs_stat(vim.fs.dirname(name)) then
 			vim.list_extend(args, { "--stdin-filename", name })
 		end
 		table.insert(args, "-")
