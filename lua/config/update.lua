@@ -216,13 +216,59 @@ local function finish(branch, message)
 	end)
 end
 
-local function finish_with_local_changes(branch, stash, message)
-	restore_stash(stash, function(restored)
-		if not restored then
+-- The repository is public: what would leave this computer is shown first, and only a clear yes
+-- sends it. Without one the changes stay here as they are, uncommitted.
+local function ask_and_send(branch, message)
+	git({ "status", "--porcelain", "--untracked-files=all" }, function(status_result)
+		if status_result.code ~= 0 then
+			failed(status_result, "Could not inspect config changes")
 			return
 		end
 
-		commit_worktree(function() finish(branch, message) end)
+		git({ "log", "--oneline", "HEAD", "--not", "--remotes=origin" }, function(log_result)
+			if log_result.code ~= 0 then
+				failed(log_result, "Could not list unsent commits")
+				return
+			end
+
+			local files = vim.split(vim.trim(status_result.stdout), "\n", { trimempty = true })
+			local commits = vim.split(vim.trim(log_result.stdout), "\n", { trimempty = true })
+			if #files + #commits == 0 then
+				notify((message or "Config synced") .. ". Nothing to send. Restart Neovim to load config changes.")
+				running = false
+				return
+			end
+
+			local lines = { "Send this to GitHub? Everybody can read it there." }
+			local function add(title, values)
+				if #values > 0 then
+					table.insert(lines, "")
+					table.insert(lines, title)
+					for _, value in ipairs(values) do
+						table.insert(lines, "  " .. vim.trim(value):gsub("^%?%?", "NEW"))
+					end
+				end
+			end
+			add("Changed files:", files)
+			add("Commits:", commits)
+
+			-- Esc and Enter keep everything here.
+			if vim.fn.confirm(table.concat(lines, "\n"), "&Send\n&Keep here", 2) ~= 1 then
+				notify("Config updated from GitHub. Nothing was sent; your changes stay on this computer.")
+				running = false
+				return
+			end
+
+			commit_worktree(function() finish(branch, message) end)
+		end)
+	end)
+end
+
+local function finish_with_local_changes(branch, stash, message)
+	restore_stash(stash, function(restored)
+		if restored then
+			ask_and_send(branch, message)
+		end
 	end)
 end
 
@@ -267,7 +313,7 @@ local function sync_clean_history(branch, local_sha, remote_ref, stash, dirty_pa
 
 		local function after_history_sync()
 			if next(overlap) ~= nil and stash then
-				finish(branch, "Git history synced; all uncommitted local edits kept in " .. stash.ref)
+				ask_and_send(branch, "Git history synced; all uncommitted local edits kept in " .. stash.ref)
 				notify(
 					"Remote changed the same path(s) as your uncommitted edits: "
 						.. table.concat(sorted_keys(overlap), ", ")
