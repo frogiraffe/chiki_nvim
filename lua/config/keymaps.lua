@@ -23,8 +23,18 @@ map("i", ",", ",<C-g>u")
 map("i", ".", ".<C-g>u")
 map("i", ";", ";<C-g>u")
 
--- Terminal mode split navigation (Snacks.terminal).
-map("t", "<C-h>", function() require("smart-splits").move_cursor_left() end, { desc = "Move to left split" })
-map("t", "<C-j>", function() require("smart-splits").move_cursor_down() end, { desc = "Move to down split" })
-map("t", "<C-k>", function() require("smart-splits").move_cursor_up() end, { desc = "Move to up split" })
-map("t", "<C-l>", function() require("smart-splits").move_cursor_right() end, { desc = "Move to right split" })
+-- Terminal mode split navigation (Snacks.terminal). A floating terminal (lazygit) is
+-- not a split: it gets the Ctrl key itself. Not an expr mapping, which cannot move windows.
+local function term_move(key, move)
+	return function()
+		if vim.api.nvim_win_get_config(0).relative ~= "" then
+			vim.api.nvim_feedkeys(vim.keycode(key), "n", false)
+		else
+			require("smart-splits")[move]()
+		end
+	end
+end
+map("t", "<C-h>", term_move("<C-h>", "move_cursor_left"), { desc = "Move to left split" })
+map("t", "<C-j>", term_move("<C-j>", "move_cursor_down"), { desc = "Move to down split" })
+map("t", "<C-k>", term_move("<C-k>", "move_cursor_up"), { desc = "Move to up split" })
+map("t", "<C-l>", term_move("<C-l>", "move_cursor_right"), { desc = "Move to right split" })
