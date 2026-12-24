@@ -15,8 +15,8 @@ return {
 							[","] = "prev",
 							["ş"] = "next",
 							["ö"] = "prev",
-							[motion:lower()] = "right",
-							[motion:upper()] = "left",
+							[motion:lower()] = "next",
+							[motion:upper()] = "prev",
 						}
 					end,
 				},

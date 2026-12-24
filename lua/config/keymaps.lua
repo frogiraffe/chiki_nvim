@@ -24,10 +24,18 @@ map("n", "<leader>go", function()
 end, { desc = "Diff Overlay" })
 
 local function compare_with_disk()
-	-- Pressed again, from either side, it closes the comparison.
-	local open = vim.b.disk_copy or (vim.b.disk_original and vim.api.nvim_get_current_buf())
+	-- Pressed again, from either side, it closes the comparison. One left in another tab
+	-- is closed and opened here instead.
+	local open = vim.b.disk_copy or (vim.b.is_disk_copy and vim.api.nvim_get_current_buf())
 	if open and vim.api.nvim_buf_is_valid(open) then
+		local here = vim.iter(vim.fn.win_findbuf(open))
+			:any(function(w) return vim.api.nvim_win_get_tabpage(w) == vim.api.nvim_get_current_tabpage() end)
 		vim.api.nvim_buf_delete(open, { force = true })
+		if here then
+			return
+		end
+	elseif vim.wo.diff then
+		vim.notify("This window is already in a diff")
 		return
 	end
 	local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
@@ -44,9 +52,12 @@ local function compare_with_disk()
 	vim.cmd("silent $delete _")
 	vim.api.nvim_buf_set_name(copy, "disk://" .. name)
 	vim.bo.syntax = filetype
-	pcall(vim.treesitter.start, copy, vim.treesitter.language.get_lang(filetype))
+	-- Only where the file itself has it: long-line and big files must not get it back.
+	if vim.treesitter.highlighter.active[buf] then
+		pcall(vim.treesitter.start, copy, vim.treesitter.language.get_lang(filetype))
+	end
 	vim.bo.modifiable, vim.bo.modified = false, false
-	vim.b.disk_original = true
+	vim.b.is_disk_copy = true
 	vim.keymap.set("n", "q", "<cmd>close<cr>", { buf = copy, desc = "Close comparison" })
 	vim.cmd.diffthis()
 	vim.api.nvim_set_current_win(win)
@@ -59,10 +70,6 @@ local function compare_with_disk()
 		once = true,
 		callback = vim.schedule_wrap(function()
 			if vim.api.nvim_buf_is_valid(copy) then
-				-- As the last window it stays and shows the file again, so end its diff first.
-				for _, other in ipairs(vim.fn.win_findbuf(copy)) do
-					vim.api.nvim_win_call(other, vim.cmd.diffoff)
-				end
 				vim.api.nvim_buf_delete(copy, { force = true })
 			end
 		end),
@@ -72,10 +79,13 @@ local function compare_with_disk()
 		once = true,
 		callback = vim.schedule_wrap(function()
 			pcall(vim.api.nvim_del_autocmd, closed)
-			if vim.api.nvim_win_is_valid(win) then
-				vim.api.nvim_win_call(win, vim.cmd.diffoff)
+			-- With the file's window closed, the copy's window stays and shows the file
+			-- again, with the diff options it had there.
+			local windows = vim.api.nvim_win_is_valid(win) and { win } or vim.fn.win_findbuf(buf)
+			for _, window in ipairs(windows) do
+				vim.api.nvim_win_call(window, vim.cmd.diffoff)
 			end
-			if vim.api.nvim_buf_is_valid(buf) then
+			if vim.api.nvim_buf_is_valid(buf) and vim.b[buf].disk_copy == copy then
 				vim.b[buf].disk_copy = nil
 			end
 		end),
@@ -102,7 +112,8 @@ map("i", ";", ";<C-g>u")
 local function term_move(key, move)
 	return function()
 		if vim.api.nvim_win_get_config(0).relative ~= "" then
-			vim.api.nvim_feedkeys(vim.keycode(key), "n", false)
+			-- "i": before anything already typed, such as an Enter.
+			vim.api.nvim_feedkeys(vim.keycode(key), "ni", false)
 		else
 			require("smart-splits")[move]()
 		end

@@ -10,6 +10,12 @@ local function read(rel)
 	return table.concat(lines, "\n")
 end
 
+-- config/options.lua moves undo history from the cache to the state folder; loading it
+-- here must not move the real one.
+local stdpath = vim.fn.stdpath
+local scratch = { state = vim.fn.tempname(), cache = vim.fn.tempname() }
+vim.fn.stdpath = function(what) return scratch[what] or stdpath(what) end
+
 -- 1. Noctalia/dotfiles bridge contract: lua/config/lazy.lua must import "plugins"
 -- and lazy-lock.json must pin a 40-char lazy.nvim commit.
 local lazy_src = read("lua/config/lazy.lua")
@@ -133,7 +139,12 @@ for _, ft in ipairs({
 	"jsonc",
 	"css",
 	"scss",
+	"less",
 	"html",
+	"htmlangular",
+	"vue",
+	"svelte",
+	"astro",
 	"yaml",
 	"yaml.docker-compose",
 }) do
@@ -166,6 +177,7 @@ vim.cmd("enew!")
 -- Plugins that read their own keys need the same letters declared to them.
 local flash_actions = dofile(root .. "/lua/plugins/flash.lua")[1].opts.modes.char.char_actions("f")
 assert(flash_actions["ş"] == "next" and flash_actions["ö"] == "prev", "flash must repeat f/t on ş and ö")
+assert(flash_actions.f == "next" and flash_actions.F == "prev", "flash's own f/F repeat must stay")
 local surround = dofile(root .. "/lua/plugins/nvim-surround.lua")[1].opts.aliases
 for tr, us in vim.o.langmap:gsub("\\", ""):gmatch("([\194-\244][\128-\191]+)([%[%]{};:,.])") do
 	assert(surround[tr] == us, "nvim-surround alias missing for " .. tr)
@@ -254,10 +266,40 @@ assert(send.reference("codex", "a.lua", 10, 24) == "a.lua:10-24 ", "codex refere
 assert(send.reference("agy", "a.lua", 7, 7) == "a.lua:7 ", "agy single line")
 assert(send.reference("claude", "my dir/a.lua", 1, 2) == '@"my dir/a.lua#L1-2" ', "claude path with spaces")
 assert(send.reference("codex", "my dir/a.lua", 1, 2) == '"my dir/a.lua:1-2" ', "codex path with spaces")
-local send_src = read("lua/config/agent-send.lua")
-assert(not send_src:match("send%-keys"), "agent-send must paste, never send keys")
-assert(send_src:match('"paste%-buffer", "%-p"'), "agent-send must use a bracketed paste")
-assert(send_src:match('startswith%(waiting, "ask"%)'), "agent-send must refuse while the agent asks")
+-- Run it against a pretend tmux to see when it pastes.
+local function sent(pane)
+	local calls = {}
+	local system, tmux_env, pane_env = vim.system, vim.env.TMUX, vim.env.TMUX_PANE
+	vim.env.TMUX, vim.env.TMUX_PANE = "socket,1,0", "%0"
+	vim.system = function(cmd)
+		calls[#calls + 1] = cmd[3]
+		local out = ({
+			["list-panes"] = "%1|1|agy|/",
+			display = table.concat({ "agy", pane.bracketed or "1", pane.kind or "", pane.by or "", "/" }, "|"),
+			["capture-pane"] = pane.screen or "> ",
+		})[cmd[3]] or ""
+		return { wait = function() return { code = 0, stdout = out } end }
+	end
+	send.send()
+	vim.system, vim.env.TMUX, vim.env.TMUX_PANE = system, tmux_env, pane_env
+	assert(not vim.tbl_contains(calls, "send-keys"), "agent-send must paste, never send keys")
+	return vim.tbl_contains(calls, "paste-buffer")
+end
+local sent_file = vim.fn.tempname()
+vim.fn.writefile({ "x" }, sent_file)
+vim.cmd.edit(sent_file)
+assert(sent({}), "an idle agent must get the reference")
+assert(sent({ by = "Agy" }), "a finished turn is not a question")
+for why, pane in pairs({
+	["an ask mark"] = { kind = "ask 1" },
+	["a bell mark"] = { by = "bell" },
+	["a confirm footer"] = { screen = "Run this?\n  enter confirm  esc dismiss" },
+	["a pointed menu"] = { screen = "❯ 1. Yes\n  2. No" },
+	["no bracketed paste"] = { bracketed = "0" },
+}) do
+	assert(not sent(pane), "agent-send must refuse on " .. why)
+end
+vim.fn.delete(sent_file)
 assert(vim.fn.maparg("<leader>a", "n") ~= "" and vim.fn.maparg("<leader>a", "x") ~= "", "<leader>a missing")
 
 -- 17. Undo history lives under state; what the old cache folder holds moves there once,
@@ -271,12 +313,12 @@ for _, name in ipairs({ "%p%a.lua", "%p%b.lua", "%p%.env", "%p%.env.local", "%p%
 end
 vim.fn.writefile({ "stale" }, new_dir .. "%p%b.lua")
 vim.uv.fs_utime(new_dir .. "%p%b.lua", 1000, 1000)
-local stdpath = vim.fn.stdpath
+local scratch_stdpath = vim.fn.stdpath
 vim.fn.stdpath = function(what) return dirs[what] or stdpath(what) end
 dofile(root .. "/lua/config/options.lua")
 dofile(root .. "/lua/config/options.lua")
 assert(vim.o.undodir == new_dir, "undo history must live under stdpath('state')")
-vim.fn.stdpath = stdpath
+vim.fn.stdpath = scratch_stdpath
 for _, name in ipairs({ "%p%a.lua", "%p%b.lua" }) do
 	assert(vim.fn.readfile(new_dir .. name)[1] == "old", name .. " history was not moved")
 	assert(not vim.uv.fs_stat(old_dir .. name), name .. " is still under the cache")
@@ -289,10 +331,17 @@ vim.fn.delete(dirs.cache, "rf")
 
 -- 18. Templates get the syntax of what they produce and keep their filetype.
 vim.cmd("filetype on")
-for name, syntax in pairs({ ["x.kdl.tmpl"] = "kdl", ["x.sh.tmpl"] = "sh", ["y.toml.tmpl"] = "toml" }) do
-	vim.cmd.edit(vim.fn.tempname() .. name)
+for name, syntax in pairs({
+	["x.kdl.tmpl"] = "kdl",
+	["x.sh.tmpl"] = "sh",
+	["y.toml.tmpl"] = "toml",
+	[".profile.tmpl"] = "sh",
+}) do
+	local dir = vim.fn.tempname()
+	vim.fn.mkdir(dir, "p")
+	vim.cmd.edit(dir .. "/" .. name)
 	assert(vim.wait(500, function() return vim.bo.syntax == syntax end), name .. " syntax: " .. vim.bo.syntax)
-	assert(vim.bo.filetype ~= syntax, name .. " must not take the filetype")
+	assert(vim.bo.filetype == "template", name .. " filetype: " .. vim.bo.filetype)
 end
 local treesitter_src = read("lua/plugins/treesitter.lua")
 for _, parser in ipairs({ "fish", "kdl", "luau", "scss" }) do

@@ -107,7 +107,7 @@ In tmux, with Claude Code, Codex or agy in a pane of the same window:
 <leader>a     Put "@path#L10-24 " (Claude) or "path:10-24 " (Codex, agy) into its prompt
 ```
 
-It takes the current line or the selection, asks which pane when there are several, and never presses Enter. It refuses while that agent is asking for a permission or an answer, and when the file has unsaved changes.
+It takes the current line or the selection, asks which pane when there are several, and never presses Enter. It refuses while that agent is asking for a permission or an answer (its tmux mark, or a question on its screen), and when the file has unsaved changes.
 
 ## Database / SQL Workflow
 

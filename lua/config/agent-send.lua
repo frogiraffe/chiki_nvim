@@ -4,7 +4,8 @@
 local M = {}
 
 local AGENTS = { claude = true, codex = true, agy = true }
-local BUFFER = "nvim-agent-send"
+-- Per Neovim: two sharing a buffer name could paste each other's lines.
+local BUFFER = "nvim-agent-send-" .. vim.fn.getpid()
 
 local function say(message, level) vim.notify(message, level or vim.log.levels.WARN, { title = "Send to agent" }) end
 
@@ -42,18 +43,57 @@ local function agent_panes()
 	return panes
 end
 
-local function paste(pane, file, first, last)
-	-- Read now, not when the panes were listed: the choice may have taken a while.
-	local state = tmux("display", "-p", "-t", pane.id, "#{pane_current_command}|#{@claude-waiting-kind}")
-	local command, waiting = (state or ""):match("^(.-)|(.*)$")
+-- A prompt may carry no "ask" mark: agy and Codex often only ring the bell, and nothing
+-- is marked while you look at the window. So read the pane too, as asks() in tmux's
+-- agent-mark.sh does: the line of keys under a question, or a pointed, numbered answer.
+local function question_on_screen(id)
+	local lines = vim.split(tmux("capture-pane", "-p", "-t", id) or "", "\n", { plain = true })
+	lines = vim.tbl_filter(function(line) return line:find("%S") end, lines)
+	local pointed = false
+	for i = math.max(1, #lines - 11), #lines do
+		local line = lines[i]:lower()
+		for _, hint in ipairs({ "cancel", "reject", "go back", "dismiss", "discard" }) do
+			if line:find("%f[%a]esc " .. hint) or line:find("%f[%a]esc to " .. hint) then
+				return true
+			end
+		end
+		for _, hint in ipairs({ "select", "confirm", "submit" }) do
+			if line:find("%f[%a]enter " .. hint) or line:find("%f[%a]enter to " .. hint) then
+				return true
+			end
+		end
+		if pointed and line:gsub("│", " "):find("^%s*%d+%. ") then
+			return true
+		end
+		pointed = line:find("❯ *%d+%. ") ~= nil
+	end
+	return false
+end
+
+local function paste(pane, buf, file, first, last, tick)
+	-- Checked now, not when the panes were listed: the choice may have taken a while.
+	if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_buf_get_changedtick(buf) ~= tick then
+		return say("The file changed meanwhile; select the lines again")
+	end
+	local state = tmux(
+		"display",
+		"-p",
+		"-t",
+		pane.id,
+		"#{pane_current_command}|#{bracket_paste_flag}|#{@claude-waiting-kind}|#{@claude-waiting-by}|#{pane_current_path}"
+	)
+	local command, bracketed, kind, by, cwd = (state or ""):match("^(.-)|(.-)|(.-)|(.-)|(.*)$")
 	if command ~= pane.agent then
 		return say(pane.agent .. " is no longer running in that pane")
 	end
-	-- "ask...": a permission or a question is on its screen (tmux's agent-mark.sh).
-	if vim.startswith(waiting, "ask") then
+	if vim.startswith(kind, "ask") or by == "bell" or question_on_screen(pane.id) then
 		return say(pane.agent .. " is waiting for your answer; reply to it first")
 	end
-	local root = (vim.uv.fs_realpath(pane.cwd) or pane.cwd):gsub("/$", "") .. "/"
+	-- Without bracketed paste the text would arrive as typed keys.
+	if bracketed ~= "1" then
+		return say(pane.agent .. " is not ready for a paste")
+	end
+	local root = (vim.uv.fs_realpath(cwd) or cwd):gsub("/$", "") .. "/"
 	local path = vim.startswith(file, root) and file:sub(#root + 1) or file
 	-- A bracketed paste, not keys: no character of it can answer a menu.
 	if
@@ -73,7 +113,9 @@ function M.send()
 	if not (vim.env.TMUX and vim.env.TMUX_PANE) then
 		return say("Not inside tmux")
 	end
-	local name = vim.api.nvim_buf_get_name(0)
+	local buf = vim.api.nvim_get_current_buf()
+	local tick = vim.api.nvim_buf_get_changedtick(buf)
+	local name = vim.api.nvim_buf_get_name(buf)
 	if vim.bo.buftype ~= "" or name == "" then
 		return say("This buffer is not a file")
 	end
@@ -91,7 +133,7 @@ function M.send()
 		return say("No claude, codex or agy pane in this tmux window")
 	end
 	if #panes == 1 then
-		return paste(panes[1], file, first, last)
+		return paste(panes[1], buf, file, first, last, tick)
 	end
 	vim.ui.select(panes, {
 		prompt = "Send to",
@@ -100,7 +142,7 @@ function M.send()
 		end,
 	}, function(pane)
 		if pane then
-			paste(pane, file, first, last)
+			paste(pane, buf, file, first, last, tick)
 		end
 	end)
 end

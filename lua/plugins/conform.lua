@@ -31,16 +31,24 @@ return {
 					jsonc = true,
 					css = true,
 					scss = true,
+					less = true,
 					html = true,
+					htmlangular = true,
+					vue = true,
+					svelte = true,
+					astro = true,
 					yaml = true,
 				}
+				-- The first part, so yaml.docker-compose counts as yaml.
+				local only_project = ask_first[ft:match("^[^.]*")]
 				local sql_filetypes = { sql = true, mysql = true, plsql = true }
 				return {
 					-- SQLFluff is a Python CLI and can take noticeably longer to start than
 					-- Stylua/Ruff/Rustfmt, especially on its first invocation.
 					timeout_ms = sql_filetypes[ft] and 3000 or 500,
-					-- The first part, so yaml.docker-compose counts as yaml.
-					lsp_format = ask_first[ft:match("^[^.]*")] and "never" or "fallback",
+					lsp_format = only_project and "never" or "fallback",
+					-- No "Formatters unavailable" outside Biome projects: nothing is expected.
+					quiet = only_project,
 				}
 			end,
 			formatters = {

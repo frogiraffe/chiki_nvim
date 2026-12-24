@@ -108,6 +108,9 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 	end,
 })
 
+-- Neovim reads .profile.tmpl or .envrc.tmpl as shell; a template is a template.
+vim.filetype.add({ pattern = { [".*%.tmpl"] = { "template", { priority = 100 } } } })
+
 -- chezmoi and other templates keep the filetype "template", so no language server or
 -- formatter touches them; only the colours follow the name without .tmpl.
 vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {

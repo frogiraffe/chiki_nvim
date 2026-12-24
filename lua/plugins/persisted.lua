@@ -49,6 +49,24 @@ return {
 				end,
 			})
 
+			-- Picking another session saves this one first, and takes its saved files out of
+			-- the buffer list so they do not join the other folder's session.
+			vim.api.nvim_create_autocmd("User", {
+				pattern = "PersistedSelectPre",
+				group = vim.api.nvim_create_augroup("chiki_persisted_switch", { clear = true }),
+				callback = function()
+					if not vim.g.persisting then
+						return
+					end
+					require("persisted").save({ auto = true })
+					for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+						if vim.bo[buf].buflisted and vim.bo[buf].buftype == "" and not vim.bo[buf].modified then
+							pcall(vim.api.nvim_buf_delete, buf, {})
+						end
+					end
+				end,
+			})
+
 			-- tmux-resurrect restarts a pane's Neovim as plain `nvim`; started within two minutes
 			-- of a restore (@restored-at, set by ~/.config/tmux/tmux.conf), it opens the folder's
 			-- session instead of an empty editor. Async so startup never blocks on tmux IPC.
