@@ -99,7 +99,11 @@ return {
 		"nvim-mini/mini.bracketed",
 		event = "VeryLazy",
 		config = function()
-			require("mini.bracketed").setup()
+			require("mini.bracketed").setup({ multicursor = { suffix = "" } })
+			-- ]C / [C stay Neovim's own next / previous cursor.
+			for _, key in ipairs({ "]C", "[C" }) do
+				pcall(vim.keymap.del, { "n", "x", "o" }, key)
+			end
 			-- Its comment jumps take ]c / [c, which in a diff window must stay Vim's
 			-- next / previous change.
 			for key, direction in pairs({ ["]c"] = "forward", ["[c"] = "backward" }) do

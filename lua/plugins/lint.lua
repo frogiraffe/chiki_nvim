@@ -28,7 +28,13 @@ local conditions = {
 			return false
 		end
 		local args = require("config.sql").sqlfluff_args(buf, "lint")
-		vim.list_extend(args, { "--format=json", "-" })
+		table.insert(args, "--format=json")
+		-- The project's .sqlfluff is looked up from the file, not from Neovim's folder.
+		local name = vim.api.nvim_buf_get_name(buf)
+		if name ~= "" then
+			vim.list_extend(args, { "--stdin-filename", name })
+		end
+		table.insert(args, "-")
 		require("lint").linters.sqlfluff.args = args
 		return true
 	end,

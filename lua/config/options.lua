@@ -191,4 +191,21 @@ if vim.g.neovide then
 	vim.g.neovide_remember_window_size = true
 	vim.g.neovide_window_blurred = true
 	-- vim.g.neovide_transparency = 0.8
+
+	-- Neovide has no keys of its own for these.
+	vim.keymap.set(
+		{ "n", "x", "i", "c", "t" },
+		"<C-S-v>",
+		function() vim.api.nvim_paste(vim.fn.getreg("+"), true, -1) end,
+		{ desc = "Paste" }
+	)
+	for key, step in pairs({ ["<C-=>"] = 1.1, ["<C-->"] = 1 / 1.1 }) do
+		vim.keymap.set(
+			{ "n", "i", "t" },
+			key,
+			function() vim.g.neovide_scale_factor = vim.g.neovide_scale_factor * step end,
+			{ desc = "Zoom" }
+		)
+	end
+	vim.keymap.set("n", "<C-0>", function() vim.g.neovide_scale_factor = 1.0 end, { desc = "Reset Zoom" })
 end

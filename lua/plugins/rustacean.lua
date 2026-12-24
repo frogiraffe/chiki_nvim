@@ -15,7 +15,9 @@ return {
 					end,
 					default_settings = {
 						["rust-analyzer"] = {
-							checkOnSave = false, -- bacon-ls owns cargo diagnostics
+							-- bacon-ls owns the diagnostics; both together show every error twice.
+							checkOnSave = false,
+							diagnostics = { enable = false },
 							files = {
 								exclude = {
 									".direnv",

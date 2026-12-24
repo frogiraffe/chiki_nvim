@@ -1,13 +1,18 @@
 local map = vim.keymap.set
 
 -- General
-map({ "n", "v" }, "<leader>w", "<cmd>w<CR>", { desc = "Save Buffer" })
-map({ "n", "v" }, "<leader>y", '"+y', { desc = "Yank to System Clipboard" })
+-- "x", not "v": that one also covers the placeholders of a snippet, where Space is typed text.
+map({ "n", "x" }, "<leader>w", "<cmd>w<CR>", { desc = "Save Buffer" })
+map({ "n", "x" }, "<leader>y", '"+y', { desc = "Yank to System Clipboard" })
 map({ "i", "x", "n" }, "<C-s>", "<cmd>w<cr><esc>", { desc = "Save File" })
 map("n", "<leader>bb", "<cmd>edit #<cr>", { desc = "Switch to Other Buffer" })
 map("n", "<leader>fn", "<cmd>enew<cr>", { desc = "New File" })
 map("n", "<leader>qq", "<cmd>qa<cr>", { desc = "Quit All" })
-map("n", "<Esc>", "<cmd>nohlsearch<cr>", { desc = "Clear Search Highlight" })
+-- Neovim clears its extra cursors (Q) with <C-l>, which moves between splits here.
+map("n", "<Esc>", function()
+	vim.cmd.nohlsearch()
+	vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)
+end, { desc = "Clear Search Highlight and Cursors" })
 
 map({ "n", "x" }, "<leader>a", function() require("config.agent-send").send() end, { desc = "Send Lines to Agent" })
 

@@ -151,6 +151,13 @@ assert(asked == nil and sh("cat same", here) == "MINE", "an ignored file was ove
 sh("rm same && git checkout -q b && : >.git/info/exclude", here)
 update(1)
 
+-- New plugin versions have to be put in place before the restart.
+theirs("echo '{}' >lazy-lock.json")
+update(1)
+assert(said:find(":Lazy restore, then restart", 1, true), "new plugin versions were not mentioned: " .. said)
+update(1)
+assert(not said:find(":Lazy restore", 1, true), "the same versions were mentioned again: " .. said)
+
 -- Names are shown as they are, and no tag goes along.
 sh("git config push.followTags true && git tag -a -m hidden hidden-tag && echo x >'z '", here)
 update(1)

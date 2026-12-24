@@ -1,5 +1,6 @@
+-- No css: colorizer would switch off Neovim's own colors from the language server there, which
+-- also know rgb(), hsl() and names.
 local color_filetypes = {
-	"css",
 	"html",
 	"javascript",
 	"javascriptreact",

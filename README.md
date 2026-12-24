@@ -8,7 +8,7 @@ The configuration uses `lazy.nvim` directly. It adopts LazyVim's structure and l
 
 - **Neovim:** `>= 0.12`
 - **Install path:** `~/.config/nvim`
-- **Core CLI tools:** `git`, `ripgrep`, `fd`, `lazygit`
+- **Core CLI tools:** `git`, `ripgrep`, `fd`, `lazygit`; optional: `yazi`
 - **Font:** a Nerd Font, e.g. JetBrains Mono Nerd Font
 - **Build tools:** GNU `make` and a C compiler (`gcc` or `clang`)
 - **SQLite:** `sqlite3` for Dadbod SQLite connections
@@ -32,13 +32,13 @@ The start screen greets you with the current project and date, and lists the fil
 |---|---|---|---|
 | **Lua** | `lua_ls`, `lazydev.nvim` | `stylua` | Neovim API-aware completion |
 | **Python** | `basedpyright` + `ruff` | `ruff_format` | `venv-selector.nvim` for per-project environments |
-| **Rust** | `rustaceanvim` / `rust-analyzer`, `bacon-ls` | `rustfmt` | `crates.nvim` for Cargo dependencies; Taplo for TOML |
+| **Rust** | `rustaceanvim` / `rust-analyzer`, `bacon-ls` | `rustfmt` | `crates.nvim` for Cargo dependencies; Tombi for TOML |
 | **Markdown** | `marksman` | LSP / project tooling | `render-markdown.nvim` |
 | **JavaScript / TypeScript** | `ts_ls`, `eslint`, `biome` | Biome on save where a `biome.json` exists; otherwise only `<leader>cf` | HTML, CSS, JSON and Emmet support |
 | **C / C++** | `clangd` | manual / LSP | systems development |
 | **Go** | `gopls` | LSP | Go development |
 | **JSON / YAML** | `jsonls`, `yamlls` + `SchemaStore.nvim` | `<leader>cf` (LSP); JSON also Biome on save | schema-aware validation and completion |
-| **TOML** | `taplo` | LSP | Cargo/TOML intelligence |
+| **TOML** | `tombi` | `<leader>cf` (LSP) | Cargo/TOML intelligence |
 | **Docker** | `dockerls`, Docker Compose language service | LSP | Docker configuration |
 | **SQL** | Dadbod completion + `sqlfluff` diagnostics | `sqlfluff` | DB browser, saved queries, execution and schema completion |
 
@@ -77,13 +77,13 @@ The selected environment is applied to the Neovim process and Python LSP workflo
 Rust diagnostics are split intentionally:
 
 - `rust-analyzer` / Rustaceanvim provides language intelligence.
-- `bacon-ls` owns Cargo diagnostics.
+- `bacon-ls` owns the diagnostics: it runs Clippy on save. rust-analyzer shows none of its own, so nothing appears twice.
 - `crates.nvim` adds dependency/version intelligence inside `Cargo.toml`.
-- `taplo` provides TOML language support.
+- `tombi` provides TOML language support.
 
 ## Format on save
 
-Saving runs the project's formatter (`stylua`, `ruff_format`, `rustfmt`, `sqlfluff`, Biome where there is a `biome.json`). JavaScript, TypeScript, JSON, CSS, SCSS, HTML and YAML are never handed to a language server on save, because that rewrites the whole file with the server's own defaults; a project that only has Prettier or ESLint gets no format on save. `<leader>cf` formats on request and may use the server.
+Saving runs the project's formatter (`stylua`, `ruff_format`, `rustfmt`, `sqlfluff`, Biome where there is a `biome.json`). JavaScript, TypeScript, JSON, CSS, SCSS, HTML, YAML and TOML are never handed to a language server on save, because that rewrites the whole file with the server's own defaults; a project that only has Prettier or ESLint gets no format on save. `<leader>cf` formats on request and may use the server.
 
 ## Seeing what changed
 
@@ -191,6 +191,15 @@ Aerial remains available but is loaded only when requested:
 <leader>os    Search symbols through Aerial / Snacks
 ```
 
+Files:
+
+```text
+<leader>e     Explorer beside the text
+<leader>-     Yazi over the text, at this file; Enter opens what is selected, q goes back
+```
+
+Several cursors are Neovim 0.13's own (`:help multicursor`): `Q` puts one, `]C` / `[C` go between them, `<Esc>` takes them all away and `gQ` brings them back.
+
 ## Structure
 
 ```text
@@ -243,9 +252,10 @@ To inspect startup cost with the existing Snacks profiler hook:
 PROF=1 nvim
 ```
 
-After pulling configuration/plugin changes, run once:
+After pulling configuration/plugin changes, before restarting:
 
 ```vim
-:Lazy sync
-:checkhealth
+:Lazy restore
 ```
+
+It installs the versions in `lazy-lock.json`. `:Lazy update` takes newer ones; commit `lazy-lock.json` afterwards.

@@ -151,6 +151,30 @@ return {
 			end,
 			desc = "File Explorer (gitignored too)",
 		},
+		{
+			"<leader>-",
+			function()
+				local chosen = vim.fn.tempname()
+				local name = vim.api.nvim_buf_get_name(0)
+				local start = vim.uv.fs_stat(name) and name or vim.fn.getcwd()
+				Snacks.terminal({ "yazi", start, "--chooser-file", chosen }, {
+					win = { position = "float", width = 0.9, height = 0.9 },
+					auto_close = false, -- closed below, before the files open
+				}):on("TermClose", function(self)
+					self:close()
+					vim.schedule(function()
+						if vim.fn.filereadable(chosen) == 0 then
+							return
+						end
+						for _, file in ipairs(vim.fn.readfile(chosen)) do
+							vim.cmd.edit(vim.fn.fnameescape(file))
+						end
+						vim.fn.delete(chosen)
+					end)
+				end, { buf = true })
+			end,
+			desc = "Yazi (this file)",
+		},
 		-- find
 		{ "<leader>fb", function() Snacks.picker.buffers() end, desc = "Buffers" },
 		{
@@ -226,13 +250,13 @@ return {
 		{ "<leader>nh", function() Snacks.notifier.show_history() end, desc = "Notification History" },
 		{ "<leader>bd", function() Snacks.bufdelete() end, desc = "Delete Buffer" },
 		{ "<leader>cR", function() Snacks.rename.rename_file() end, desc = "Rename File" },
-		{ "<leader>gB", function() Snacks.gitbrowse() end, desc = "Git Browse", mode = { "n", "v" } },
+		{ "<leader>gB", function() Snacks.gitbrowse() end, desc = "Git Browse", mode = { "n", "x" } },
 		{ "<leader>gg", function() Snacks.lazygit() end, desc = "Lazygit" },
 		{ "<leader>un", function() Snacks.notifier.hide() end, desc = "Dismiss All Notifications" },
 		{ "<c-/>", function() Snacks.terminal() end, mode = { "t", "i", "n" }, desc = "Toggle Terminal" },
 		{ "<c-_>", function() Snacks.terminal() end, mode = { "t", "i", "n" }, desc = "Toggle Terminal" },
-		{ "]]", function() Snacks.words.jump(vim.v.count1) end, desc = "Next Reference", mode = { "n", "t" } },
-		{ "[[", function() Snacks.words.jump(-vim.v.count1) end, desc = "Prev Reference", mode = { "n", "t" } },
+		{ "]]", function() Snacks.words.jump(vim.v.count1) end, desc = "Next Reference" },
+		{ "[[", function() Snacks.words.jump(-vim.v.count1) end, desc = "Prev Reference" },
 		{
 			"<leader>Nn",
 			desc = "Neovim News",

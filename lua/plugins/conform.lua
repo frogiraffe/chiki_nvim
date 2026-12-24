@@ -7,7 +7,7 @@ return {
 			{
 				"<leader>cf",
 				function() require("conform").format({ async = true, lsp_format = "fallback" }) end,
-				mode = "",
+				mode = { "n", "x" },
 				desc = "[F]ormat buffer",
 			},
 		},
@@ -38,6 +38,7 @@ return {
 					svelte = true,
 					astro = true,
 					yaml = true,
+					toml = true, -- its server also sorts keys
 				}
 				-- The first part, so yaml.docker-compose counts as yaml.
 				local only_project = ask_first[ft:match("^[^.]*")]

@@ -144,8 +144,15 @@ local function update()
 	git({ "fetch", "--prune", "origin" }, NETWORK)
 	local remote = "refs/remotes/origin/" .. branch
 	local published = try({ "rev-parse", "--quiet", "--verify", remote }) ~= nil
+	local next_step = "Restart Neovim to load changes."
 	if published and not try({ "merge-base", "--is-ancestor", remote, "HEAD" }) then
+		local before = git({ "rev-parse", "HEAD" })
 		pull(remote)
+		if not try({ "diff", "--quiet", before, "HEAD", "--", "lazy-lock.json" }) then
+			-- In this order: a restart that installs a new plugin writes the old versions of the
+			-- others back into lazy-lock.json.
+			next_step = "Plugin versions changed: run :Lazy restore, then restart Neovim."
+		end
 	end
 
 	local remark
@@ -160,10 +167,10 @@ local function update()
 			)
 		)
 		if published and #files + #commits == 0 then
-			return notify("Up to date with GitHub, nothing to send. Restart Neovim to load changes.")
+			return notify("Up to date with GitHub, nothing to send. " .. next_step)
 		end
 		if not question(branch, published, files, commits, remark) then
-			return notify("Up to date with GitHub. Nothing was sent; your changes stay on this computer.")
+			return notify("Up to date with GitHub. Nothing was sent; your changes stay on this computer. " .. next_step)
 		end
 
 		refuse_staged()
@@ -192,7 +199,7 @@ local function update()
 			if not published then
 				git({ "branch", "--quiet", "--set-upstream-to=origin/" .. branch })
 			end
-			return notify("Sent to GitHub: " .. commit:sub(1, 7) .. ". Restart Neovim to load changes.")
+			return notify("Sent to GitHub: " .. commit:sub(1, 7) .. ". " .. next_step)
 		end
 		remark = "A commit was added while this question was open."
 	end

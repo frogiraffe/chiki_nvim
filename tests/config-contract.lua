@@ -68,7 +68,41 @@ assert(snacks_src:match('"<esc><esc>"'), "snacks.lua terminal mode should use <e
 assert(not snacks_src:match('"%s*R%s*"'), "snacks.lua picker.exclude must not globally hide R/")
 
 local lsp_src = read("lua/plugins/lsp.lua")
-assert(lsp_src:match("bacon_ls%s*=%s*{%s*init_options"), "bacon_ls must configure init_options, not settings")
+assert(lsp_src:match("bacon_ls%s*=%s*{%s*settings%s*=%s*{%s*bacon_ls"), "bacon-ls reads settings.bacon_ls only")
+for _, key in ipairs(dofile(root .. "/lua/plugins/snacks.lua").keys) do
+	local modes = type(key.mode) == "table" and key.mode or { key.mode }
+	assert(
+		not ((key[1] == "]]" or key[1] == "[[") and vim.tbl_contains(modes, "t")),
+		"[[ and ]] must reach the shell of a terminal"
+	)
+end
+
+-- <Esc> also takes away Neovim's extra cursors, and typing over a snippet placeholder
+-- must not run a leader mapping.
+vim.cmd("enew!")
+local cursors = vim.api.nvim_create_namespace("nvim.multicursor")
+vim.api.nvim_buf_set_extmark(0, cursors, 0, 0, {})
+vim.fn.maparg("<Esc>", "n", false, true).callback()
+assert(#vim.api.nvim_buf_get_extmarks(0, cursors, 0, -1, {}) == 0, "<Esc> must clear the extra cursors")
+for _, key in ipairs({ "<leader>w", "<leader>y" }) do
+	assert(vim.fn.maparg(key, "s") == "" and vim.fn.maparg(key, "x") ~= "", key .. " is active in Select mode")
+end
+
+-- SQLFluff has to know the file: it looks for the project's settings from there.
+package.loaded.lint = { linters = { sqlfluff = {} }, _resolve_linter_by_ft = function() return { "sqlfluff" } end }
+local linted
+package.loaded.lint.try_lint = function() linted = package.loaded.lint.linters.sqlfluff.args end
+local is_executable = vim.fn.executable
+vim.fn.executable = function(name) return name == "sqlfluff" and 1 or is_executable(name) end
+vim.api.nvim_buf_set_name(0, "/tmp/some project/query.sql")
+vim.bo.filetype = "sql"
+dofile(root .. "/lua/plugins/lint.lua")[1].config()
+assert(vim.wait(1000, function() return linted ~= nil end), "SQLFluff did not run")
+assert(table.concat(linted, " "):find("--stdin-filename /tmp/some project/query.sql -", 1, true), vim.inspect(linted))
+vim.fn.executable = is_executable
+vim.api.nvim_del_augroup_by_name("chiki_lint")
+package.loaded.lint = nil
+vim.cmd("bwipeout!")
 
 -- 8. Theme contract: whatever palette the wallpaper gives, every syntax role is
 -- readable (4.5:1, comments 3:1) on the background and on raised surfaces, the
@@ -154,10 +188,11 @@ for _, ft in ipairs({
 	"astro",
 	"yaml",
 	"yaml.docker-compose",
+	"toml",
 }) do
 	assert(on_save(ft).lsp_format == "never", ft .. " must not be formatted by a language server on save")
 end
-for _, ft in ipairs({ "lua", "python", "rust", "sql", "toml", "go" }) do
+for _, ft in ipairs({ "lua", "python", "rust", "sql", "go" }) do
 	assert(on_save(ft).lsp_format == "fallback", ft .. " lost its format on save")
 end
 assert(read("lua/plugins/conform.lua"):match('async = true, lsp_format = "fallback"'), "<leader>cf must keep the LSP")

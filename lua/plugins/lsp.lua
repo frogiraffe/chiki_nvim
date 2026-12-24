@@ -1,3 +1,10 @@
+local ts_inlay_hints = {
+	includeInlayParameterNameHints = "literals",
+	includeInlayFunctionParameterTypeHints = true,
+	includeInlayVariableTypeHints = true,
+	includeInlayFunctionLikeReturnTypeHints = true,
+}
+
 -- Single source of truth for language servers (LazyVim-style): every entry is
 -- configured with vim.lsp.config(), enabled, and installed through Mason.
 -- An empty table means "defaults from nvim-lspconfig".
@@ -27,16 +34,18 @@ local servers = {
 		on_attach = function(client) client.server_capabilities.hoverProvider = false end,
 	},
 	-- bacon-ls owns Cargo diagnostics; rust-analyzer runs via rustaceanvim.
-	-- bacon-ls reads init_options (not settings).
+	-- It reads settings (init_options are ignored without a word) and runs Cargo itself.
 	bacon_ls = {
-		init_options = {
-			updateOnSave = true,
-			updateOnSaveWaitMillis = 500,
-			runBaconInBackground = true,
+		settings = {
+			bacon_ls = { backend = "cargo", cargo = { command = "clippy" } },
 		},
 	},
+	-- Without these the server sends no inlay hints at all.
 	ts_ls = {
-		filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
+		settings = {
+			typescript = { inlayHints = ts_inlay_hints },
+			javascript = { inlayHints = ts_inlay_hints },
+		},
 	},
 	eslint = {},
 	-- Starts only in projects that have a biome.json; lint diagnostics and fixes.
@@ -93,7 +102,7 @@ local servers = {
 	dockerls = {},
 	docker_compose_language_service = {},
 	marksman = {},
-	taplo = {},
+	tombi = {},
 }
 
 -- What the servers are told the editor can do: a copy of blink.cmp's
@@ -157,7 +166,7 @@ return {
 		},
 		config = function()
 			local tools = vim.tbl_keys(servers)
-			vim.list_extend(tools, { "bacon", "stylua", "sqlfluff", "debugpy", "codelldb", "js-debug-adapter" })
+			vim.list_extend(tools, { "stylua", "sqlfluff", "debugpy", "codelldb", "js-debug-adapter" })
 			table.sort(tools)
 			local mti = require("mason-tool-installer")
 			mti.setup({ ensure_installed = tools, run_on_start = true })
@@ -179,6 +188,9 @@ return {
 		config = function(_, opts)
 			vim.lsp.config("*", {
 				capabilities = vim.tbl_deep_extend("force", opts.capabilities, {
+					-- One encoding for every server of a buffer: their edits are merged, and with
+					-- Turkish letters in a line the columns would differ.
+					general = { positionEncodings = { "utf-16" } },
 					workspace = { fileOperations = { didRename = true, willRename = true } },
 				}),
 			})
