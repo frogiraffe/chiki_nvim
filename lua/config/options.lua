@@ -30,6 +30,13 @@ opt.whichwrap = "<,>,[,]"
 opt.swapfile = false
 opt.confirm = true
 
+-- With the Turkish layout on, the keys that type ı ş Ş ğ ü Ğ Ü ö ç act as their US
+-- neighbours i ; : [ ] { } , . outside insert mode. Typed text is left alone, as are
+-- the arguments of f/t/r.
+o.langmap = [[ıi,ş\;,Ş:,ğ[,ü],Ğ{,Ü},ö\,,ç.]]
+-- Without this a macro replays the Turkish keys untranslated.
+o.langremap = true
+
 -- Search and command-line behaviour
 opt.hlsearch = true
 opt.incsearch = true

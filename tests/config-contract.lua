@@ -144,5 +144,33 @@ for _, ft in ipairs({ "lua", "python", "rust", "sql", "toml", "go" }) do
 end
 assert(read("lua/plugins/conform.lua"):match('async = true, lsp_format = "fallback"'), "<leader>cf must keep the LSP")
 
+-- 11. Turkish layout: the keys on the US punctuation positions act as commands,
+-- also from a macro, while typed text and f/r arguments stay Turkish.
+local function turkish(keys, line)
+	vim.cmd("enew!")
+	vim.api.nvim_buf_set_lines(0, 0, -1, false, { line or "alpha beta" })
+	vim.fn.setreg("q", vim.keycode(keys))
+	vim.api.nvim_feedkeys("@q", "xt", false)
+	return vim.api.nvim_get_current_line(), vim.api.nvim_win_get_cursor(0)
+end
+assert(turkish("ışeker <Esc>") == "şeker alpha beta", "ı must insert, and insert mode must type ş")
+assert(turkish("cwışık<Esc>") == "ışık beta", "typed Turkish text must stay as it is")
+assert(turkish("rü") == "ülpha beta", "r must take the Turkish letter itself")
+assert(select(2, turkish("fş", "ab şu"))[2] == 3, "f must search for the Turkish letter itself")
+local jumped = false
+vim.keymap.set("n", "]d", function() jumped = true end, { buf = 0 })
+vim.api.nvim_feedkeys("üd", "xt", false)
+assert(jumped, "ü d must reach the ]d mapping")
+vim.cmd("enew!")
+
+-- Plugins that read their own keys need the same letters declared to them.
+local flash_actions = dofile(root .. "/lua/plugins/flash.lua")[1].opts.modes.char.char_actions("f")
+assert(flash_actions["ş"] == "next" and flash_actions["ö"] == "prev", "flash must repeat f/t on ş and ö")
+local surround = dofile(root .. "/lua/plugins/nvim-surround.lua")[1].opts.aliases
+for tr, us in vim.o.langmap:gsub("\\", ""):gmatch("([\194-\244][\128-\191]+)([%[%]{};:,.])") do
+	assert(surround[tr] == us, "nvim-surround alias missing for " .. tr)
+	assert(read("lua/plugins/mini.lua"):find('["' .. tr .. '"] = ', 1, true), "mini.ai textobject missing for " .. tr)
+end
+
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

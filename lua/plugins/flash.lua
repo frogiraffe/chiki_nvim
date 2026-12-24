@@ -7,6 +7,18 @@ return {
 			modes = {
 				char = {
 					jump_labels = true,
+					-- flash reads the key after f/t itself, past 'langmap': ş and ö are
+					-- the Turkish layout's ; and ,
+					char_actions = function(motion)
+						return {
+							[";"] = "next",
+							[","] = "prev",
+							["ş"] = "next",
+							["ö"] = "prev",
+							[motion:lower()] = "right",
+							[motion:upper()] = "left",
+						}
+					end,
 				},
 				search = {
 					enabled = true,

@@ -29,6 +29,9 @@ return {
 		dependencies = { "nvim-treesitter/nvim-treesitter-textobjects" },
 		opts = function()
 			local ai = require("mini.ai")
+			-- mini.ai reads the textobject key itself, past 'langmap', so the Turkish
+			-- layout keys are declared as the punctuation they stand for.
+			local function between(c) return { c .. "()()[^" .. c .. "]-()" .. c .. "+%f[^" .. c .. "]()" } end
 			return {
 				n_lines = 500,
 				custom_textobjects = {
@@ -42,6 +45,14 @@ return {
 					d = { "%f[%d]%d+" },
 					u = ai.gen_spec.function_call(),
 					U = ai.gen_spec.function_call({ name_pattern = "[%w_]" }),
+					["ğ"] = { "%b[]", "^.%s*().-()%s*.$" },
+					["ü"] = { "%b[]", "^.().*().$" },
+					["Ğ"] = { "%b{}", "^.%s*().-()%s*.$" },
+					["Ü"] = { "%b{}", "^.().*().$" },
+					["ö"] = between(","),
+					["ç"] = between("%."),
+					["ş"] = between(";"),
+					["Ş"] = between(":"),
 				},
 			}
 		end,

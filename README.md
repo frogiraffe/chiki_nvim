@@ -120,6 +120,12 @@ SQL linting and formatting share `lua/config/sql.lua` so they always use the sam
 
 This means a Chinook-style SQLite connection automatically gets SQLite-aware SQLFluff behavior without making the entire config SQLite-specific.
 
+## Turkish layout
+
+Vim keys keep working with the Turkish (Q) layout on: in normal, visual and operator mode `ı ş Ş ğ ü Ğ Ü ö ç` act as `i ; : [ ] { } , .` (so `üd` is `]d`, `dığ` is `di[`, `Şw` is `:w`), also in macros, leader mappings, text objects, surround targets and the `;`/`,` repeat after `f`/`t`. Insert mode, the command line, searches and the letter after `f`, `t` or `r` are typed as they are.
+
+Limits: searching `istanbul` does not match `İSTANBUL`; the key that types `"` on a US keyboard types a plain `i` in Turkish and cannot stand for a quote.
+
 ## Editing & Navigation
 
 The config intentionally consolidates overlapping functionality:
