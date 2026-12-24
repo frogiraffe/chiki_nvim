@@ -172,5 +172,58 @@ for tr, us in vim.o.langmap:gsub("\\", ""):gmatch("([\194-\244][\128-\191]+)([%[
 	assert(read("lua/plugins/mini.lua"):find('["' .. tr .. '"] = ', 1, true), "mini.ai textobject missing for " .. tr)
 end
 
+-- 12. Terminal Ctrl keys move between splits only; a floating terminal keeps them.
+local moved = {}
+package.loaded["smart-splits"] = setmetatable({}, {
+	__index = function(_, name)
+		return function() moved[#moved + 1] = name end
+	end,
+})
+local ctrl_j = vim.fn.maparg("<C-j>", "t", false, true).callback
+vim.cmd("enew!")
+ctrl_j()
+assert(moved[1] == "move_cursor_down", "Ctrl+j in a split terminal must move")
+local float = vim.api.nvim_open_win(0, true, { relative = "editor", row = 1, col = 1, width = 20, height = 5 })
+ctrl_j()
+assert(#moved == 1, "Ctrl+j in a floating terminal belongs to the program")
+vim.api.nvim_win_close(float, true)
+package.loaded["smart-splits"] = nil
+
+-- 13. ]c is Vim's next change in a diff window and mini.bracketed's comment elsewhere.
+local bracketed
+for _, spec in ipairs(dofile(root .. "/lua/plugins/mini.lua")) do
+	bracketed = spec[1] == "nvim-mini/mini.bracketed" and spec or bracketed
+end
+package.loaded["mini.bracketed"] = { setup = function() end }
+bracketed.config()
+package.loaded["mini.bracketed"] = nil
+local next_change = vim.fn.maparg("]c", "n", false, true).callback
+assert(next_change():match("comment%('forward'%)"), "]c must jump to a comment outside a diff")
+vim.wo.diff = true
+assert(next_change() == "]c", "]c must stay Vim's own in a diff window")
+vim.wo.diff = false
+
+-- 14. <leader>gO puts the file as on disk beside the buffer and takes it away again.
+local file = vim.fn.tempname()
+vim.fn.writefile({ "on disk" }, file)
+vim.cmd.edit(file)
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "in the buffer" })
+local compare = vim.fn.maparg("<leader>gO", "n", false, true).callback
+compare()
+local copy = vim.fn.win_findbuf(vim.b.disk_copy)[1]
+assert(copy and vim.wo.diff and vim.wo[copy].diff, "the two windows must be in diff mode")
+assert(vim.api.nvim_buf_get_lines(vim.b.disk_copy, 0, -1, false)[1] == "on disk", "the copy must hold the disk text")
+compare()
+vim.wait(100, function() return false end)
+assert(#vim.api.nvim_list_wins() == 1 and not vim.wo.diff and not vim.b.disk_copy, "the comparison must close cleanly")
+vim.bo.modified = false
+vim.fn.delete(file)
+
+local keys = {}
+for _, key in ipairs(dofile(root .. "/lua/plugins/persisted.lua")[1].keys) do
+	keys[key[1]] = true
+end
+assert(keys["<leader>qs"] and keys["<leader>qS"], "session keys missing")
+
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

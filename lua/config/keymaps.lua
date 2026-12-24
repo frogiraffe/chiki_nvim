@@ -9,6 +9,78 @@ map("n", "<leader>fn", "<cmd>enew<cr>", { desc = "New File" })
 map("n", "<leader>qq", "<cmd>qa<cr>", { desc = "Quit All" })
 map("n", "<Esc>", "<cmd>nohlsearch<cr>", { desc = "Clear Search Highlight" })
 
+-- What changed, e.g. after an agent edited the file: against git in place, or the buffer
+-- beside the file as it is on disk now.
+map("n", "<leader>go", function()
+	local diff = require("mini.diff")
+	local data = diff.get_buf_data(0)
+	if not data or not data.ref_text then
+		vim.notify("No git version of this buffer to compare with")
+		return
+	end
+	diff.toggle_overlay(0)
+end, { desc = "Diff Overlay" })
+
+local function compare_with_disk()
+	-- Pressed again, from either side, it closes the comparison.
+	local open = vim.b.disk_copy or (vim.b.disk_original and vim.api.nvim_get_current_buf())
+	if open and vim.api.nvim_buf_is_valid(open) then
+		vim.api.nvim_buf_delete(open, { force = true })
+		return
+	end
+	local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+	local name, filetype = vim.api.nvim_buf_get_name(buf), vim.bo.filetype
+	if vim.bo.buftype ~= "" or vim.fn.filereadable(name) == 0 then
+		vim.notify("This buffer has no file on disk to compare with")
+		return
+	end
+
+	vim.cmd("vertical new")
+	local copy = vim.api.nvim_get_current_buf()
+	vim.bo.buftype, vim.bo.bufhidden, vim.bo.buflisted, vim.bo.swapfile = "nofile", "wipe", false, false
+	vim.cmd("silent keepalt 0read ++edit " .. vim.fn.fnameescape(name))
+	vim.cmd("silent $delete _")
+	vim.api.nvim_buf_set_name(copy, "disk://" .. name)
+	vim.bo.syntax = filetype
+	pcall(vim.treesitter.start, copy, vim.treesitter.language.get_lang(filetype))
+	vim.bo.modifiable, vim.bo.modified = false, false
+	vim.b.disk_original = true
+	vim.keymap.set("n", "q", "<cmd>close<cr>", { buf = copy, desc = "Close comparison" })
+	vim.cmd.diffthis()
+	vim.api.nvim_set_current_win(win)
+	vim.cmd.diffthis()
+	vim.b[buf].disk_copy = copy
+
+	-- Closing either side ends the diff and leaves no scratch window behind.
+	local closed = vim.api.nvim_create_autocmd("WinClosed", {
+		pattern = tostring(win),
+		once = true,
+		callback = vim.schedule_wrap(function()
+			if vim.api.nvim_buf_is_valid(copy) then
+				-- As the last window it stays and shows the file again, so end its diff first.
+				for _, other in ipairs(vim.fn.win_findbuf(copy)) do
+					vim.api.nvim_win_call(other, vim.cmd.diffoff)
+				end
+				vim.api.nvim_buf_delete(copy, { force = true })
+			end
+		end),
+	})
+	vim.api.nvim_create_autocmd("BufWipeout", {
+		buf = copy,
+		once = true,
+		callback = vim.schedule_wrap(function()
+			pcall(vim.api.nvim_del_autocmd, closed)
+			if vim.api.nvim_win_is_valid(win) then
+				vim.api.nvim_win_call(win, vim.cmd.diffoff)
+			end
+			if vim.api.nvim_buf_is_valid(buf) then
+				vim.b[buf].disk_copy = nil
+			end
+		end),
+	})
+end
+map("n", "<leader>gO", compare_with_disk, { desc = "Compare with File on Disk" })
+
 -- When a prose line is visually wrapped, j/k follow what is on screen. Counts
 -- still use real lines, so 5j keeps standard Vim semantics.
 map({ "n", "x" }, "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = true, desc = "Down" })

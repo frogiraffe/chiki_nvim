@@ -85,6 +85,20 @@ Rust diagnostics are split intentionally:
 
 Saving runs the project's formatter (`stylua`, `ruff_format`, `rustfmt`, `sqlfluff`, Biome where there is a `biome.json`). JavaScript, TypeScript, JSON, CSS, SCSS, HTML and YAML are never handed to a language server on save, because that rewrites the whole file with the server's own defaults; a project that only has Prettier or ESLint gets no format on save. `<leader>cf` formats on request and may use the server.
 
+## Seeing what changed
+
+For example after an agent edited the open file:
+
+```text
+<leader>go    Show removed and added lines inside the file (against git)
+<leader>gO    Buffer beside the file as it is on disk now; again (or q in the copy) to close
+]c / [c       Next / previous change in a diff window (next / previous comment elsewhere)
+<leader>qs    Restore this folder's session
+<leader>qS    Pick a session
+```
+
+In a floating terminal (lazygit) `Ctrl+h/j/k/l` go to the program; in a split terminal (`Ctrl+/`) they move between windows.
+
 ## Database / SQL Workflow
 
 Dadbod is integrated directly with Blink completion:

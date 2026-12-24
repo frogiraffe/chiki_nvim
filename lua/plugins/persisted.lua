@@ -14,6 +14,10 @@ return {
 	{
 		"olimorris/persisted.nvim",
 		event = "BufReadPre",
+		keys = {
+			{ "<leader>qs", function() require("persisted").load() end, desc = "Restore Session" },
+			{ "<leader>qS", function() require("persisted").select() end, desc = "Select Session" },
+		},
 		opts = {
 			-- A plain "~" matches as a prefix and turned saving off for everything under home.
 			ignored_dirs = { { "~", exact = true }, "/tmp" },
