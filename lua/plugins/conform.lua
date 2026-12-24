@@ -49,7 +49,8 @@ return {
 					lsp_format = only_project and "never" or "fallback",
 					-- No "Formatters unavailable" outside Biome projects: nothing is expected.
 					-- A Biome project still hears that Biome is missing.
-					quiet = only_project and not vim.fs.root(bufnr, { "biome.json", "biome.jsonc" }),
+					quiet = only_project
+						and not vim.fs.root(bufnr, { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" }),
 				}
 			end,
 			formatters = {

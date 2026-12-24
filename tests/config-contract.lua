@@ -18,6 +18,11 @@ local stdpath = vim.fn.stdpath
 local scratch = { state = vim.fn.tempname(), cache = vim.fn.tempname() }
 vim.fn.stdpath = function(what) return scratch[what] or stdpath(what) end
 
+-- The files opened below must not be saved over this folder's session on exit, also
+-- when an assertion fails halfway: persisted only starts saving while this is nil.
+vim.g.persisting = false
+pcall(vim.api.nvim_del_augroup_by_name, "Persisted")
+
 -- 1. Noctalia/dotfiles bridge contract: lua/config/lazy.lua must import "plugins"
 -- and lazy-lock.json must pin a 40-char lazy.nvim commit.
 local lazy_src = read("lua/config/lazy.lua")
@@ -302,6 +307,7 @@ for why, pane in pairs({
 	["a confirm footer"] = { screen = "Run this?\n  enter confirm  esc dismiss" },
 	["a pointed menu"] = { screen = "❯ 1. Yes\n  2. No" },
 	["a menu pointed at its last answer"] = { screen = "  1. Yes\n❯ 2. No" },
+	["a menu with a wrapped answer"] = { screen = "❯ 1. Yes, and do not\n     ask again\n  2. No" },
 	["no bracketed paste"] = { bracketed = "0" },
 }) do
 	assert(not sent(pane), "agent-send must refuse on " .. why)
@@ -354,10 +360,6 @@ local treesitter_src = read("lua/plugins/treesitter.lua")
 for _, parser in ipairs({ "fish", "kdl", "luau", "scss" }) do
 	assert(treesitter_src:match('"' .. parser .. '",'), parser .. " parser missing")
 end
-
--- The files opened above must not be saved over this folder's session on exit.
-vim.g.persisting = false
-pcall(vim.api.nvim_del_augroup_by_name, "Persisted")
 
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

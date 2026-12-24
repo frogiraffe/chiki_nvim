@@ -58,7 +58,11 @@ return {
 			vim.api.nvim_create_autocmd("User", {
 				pattern = "PersistedSelectPre",
 				group = switch,
-				callback = function() left = { dir = vim.fn.getcwd(), session = require("persisted").current() } end,
+				callback = function()
+					left = { dir = vim.fn.getcwd(), session = require("persisted").current() }
+					-- Read now: loading the picked session may switch saving on.
+					left.saving = vim.g.persisting
+				end,
 			})
 			vim.api.nvim_create_autocmd("User", {
 				pattern = "PersistedLoadPre",
@@ -69,7 +73,12 @@ return {
 					if not from or vim.g.persisted_loaded_session == from.session then
 						return
 					end
-					if vim.g.persisting then
+					-- Saving is off before and after (nvim started on a file): the open files
+					-- are saved nowhere and cannot mix into a session, so leave them.
+					if not from.saving and not vim.g.persisting then
+						return
+					end
+					if from.saving then
 						-- The session file records the folder it is written from.
 						local picked = vim.fn.chdir(from.dir)
 						require("persisted").save({ auto = true, session = from.session })

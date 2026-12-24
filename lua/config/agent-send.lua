@@ -53,7 +53,7 @@ local function question_on_screen(id)
 	end
 	local lines = vim.split(screen, "\n", { plain = true })
 	lines = vim.tbl_filter(function(line) return line:find("%S") end, lines)
-	local pointed, numbered = false, false
+	local pointers, options = {}, {}
 	for i = math.max(1, #lines - 11), #lines do
 		local line = lines[i]:lower()
 		for _, hint in ipairs({ "cancel", "reject", "go back", "dismiss", "discard" }) do
@@ -67,13 +67,20 @@ local function question_on_screen(id)
 			end
 		end
 		local plain = line:gsub("│", " ")
-		local option = plain:find("^%s*%d+%. ") ~= nil
-		local pointer = plain:find("^%s*❯ *%d+%. ") ~= nil
-		-- The pointer may be on the first answer or, after moving down, on the last.
-		if (pointed and option) or (pointer and numbered) then
-			return true
+		if plain:find("^%s*❯ *%d+%. ") then
+			pointers[#pointers + 1] = i
+		elseif plain:find("^%s*%d+%. ") then
+			options[#options + 1] = i
 		end
-		pointed, numbered = pointer, option
+	end
+	-- A pointer with another numbered answer close by, above or below: a long answer
+	-- wraps onto more lines in a narrow pane.
+	for _, p in ipairs(pointers) do
+		for _, o in ipairs(options) do
+			if math.abs(p - o) <= 3 then
+				return true
+			end
+		end
 	end
 	return false
 end
