@@ -73,45 +73,88 @@ update(2)
 assert(asked:find("local commit", 1, true), "the question does not name the commits")
 assert(hub("a") == "two", "a commit was sent without a yes")
 
--- A file that appears while the question is open is not sent unseen: a second question names it.
-vim.fn.writefile({ "four" }, here .. "/a")
+-- What appears while the question is open is not sent: a file stays here ...
+sh("echo four >a", here)
+while_asked = function() vim.fn.writefile({ "late" }, here .. "/late.txt") end
+update(1)
+while_asked = nil
+assert(hub("a") == "four", "the shown file was not sent")
+assert(
+	hub("late.txt") == "missing" and sh("git status --porcelain", here) == "?? late.txt",
+	"a late file was sent or lost"
+)
+-- ... and a commit leads to a new question.
 while_asked = function()
 	while_asked = function() answer = 2 end
-	vim.fn.writefile({ "late" }, here .. "/late.txt")
+	sh("echo x >hidden && git add hidden && git commit -qm hidden", here)
 end
 update(1)
 while_asked = nil
-assert(questions == 2 and asked:find("late.txt", 1, true), "no second question for a late file")
-assert(hub("late.txt") == "missing" and hub("a") == "two", "a late file was sent unseen")
+assert(questions == 2 and asked:find("hidden", 1, true), "no second question for a late commit")
+assert(hub("hidden") == "missing", "a late commit was sent unseen")
+update(1)
 
--- What somebody else stashed during the update stays; our own entry goes.
-local real_system = vim.system
-vim.system = function(command, options, callback)
-	if command[4] == "stash" and command[5] == "apply" then
-		sh("echo foreign >foreign && git add foreign && git stash push -q -m foreign -- foreign", here)
-	end
-	return real_system(command, options, callback)
-end
+-- A no leaves also what is staged as it was.
+sh("echo half >a && git add a && echo whole >a", here)
 update(2)
-vim.system = real_system
-assert(sh("git stash list --format=%s", here):match("foreign$"), "a foreign stash was dropped")
-assert(not sh("git stash list", here):find("NvimUpdate", 1, true), "our own stash was left behind")
-sh("git stash drop -q", here)
+assert(sh("git show :a", here) == "half" and sh("cat a", here) == "whole", "the staged state was lost")
+
+-- A tracked file that .gitignore names later is not shown as deleted.
+sh("git checkout -q HEAD -- a && echo b >.gitignore", here)
+update(1)
+assert(not asked:find("D\tb", 1, true) and hub("b") == "theirs", "an ignored tracked file was deleted")
+
+-- GitHub and this computer changed the same line: uncommitted edits are kept in the stash ...
+local function theirs(command)
+	sh(
+		"git pull -q --rebase origin master && "
+			.. command
+			.. " && git add -A && git commit -qm theirs && git push -q origin HEAD:master",
+		work .. "/other"
+	)
+end
+theirs("echo GITHUB >a")
+sh("echo MINE >a", here)
+update(2)
+assert(sh("git stash show -p", here):find("+MINE", 1, true), "conflicting edits were lost")
+sh("git checkout -q -f && git stash drop -q", here)
+-- ... and commits that do not fit leave everything as it was, uncommitted edits too.
+theirs("echo GITHUB2 >a")
+sh("echo MINE2 >a && git commit -qam mine2 && echo open >b", here)
+local before = sh("git rev-parse HEAD", here)
+update(1)
+assert(asked == nil and said:find("do not fit", 1, true), "a conflict went unseen: " .. said)
+assert(
+	sh("git rev-parse HEAD && cat a b && git status --porcelain", here) == before .. "\nMINE2\nopen\n M b",
+	"a conflict changed something here"
+)
+assert(sh("git stash list", here) == "", "something was left in the stash")
+sh("git reset -q --hard origin/master", here)
+-- A new file of GitHub's where an untracked one lies: neither is lost.
+theirs("echo GITHUB >same")
+sh("echo MINE >same && echo open >b", here)
+update(1)
+assert(asked == nil and sh("cat same b", here) == "MINE\nopen", "an untracked file was overwritten: " .. said)
+assert(sh("git stash list", here) == "", "edits were left in the stash")
+sh("rm same && git checkout -q b", here)
+update(1)
 
 -- Git that cannot start does not lock the command.
 local locked = dofile(root .. "/lua/config/update.lua")
+local real_system = vim.system
 vim.system = function() error("no git") end
 said = nil
 locked.update()
 assert(vim.wait(2000, function() return said and said:find("no git", 1, true) end), "a missing git went unseen")
 vim.system = real_system
+sh("echo z >z", here)
 answer, asked = 2, nil
 locked.update()
 assert(vim.wait(10000, function() return asked ~= nil end, 20), "after a failure the command stays locked")
 assert(vim.wait(5000, function() return said:find("Nothing was sent", 1, true) end, 20))
 
 -- A branch GitHub does not have yet is asked about even without new commits.
-sh("git stash -q -u && git push -q origin HEAD:master && git fetch -q && git switch -q -c fresh", here)
+sh("git switch -q -c fresh", here)
 update(1)
 assert(asked and asked:find("fresh", 1, true), "a new branch was not asked about")
 assert(
