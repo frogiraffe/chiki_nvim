@@ -96,8 +96,15 @@ update(1)
 
 -- A no leaves also what is staged as it was.
 sh("echo half >a && git add a && echo whole >a", here)
-update(2)
+update(1)
+assert(asked == nil and said:find("staged", 1, true), "something staged was not refused")
 assert(sh("git show :a", here) == "half" and sh("cat a", here) == "whole", "the staged state was lost")
+sh("git reset -q", here)
+while_asked = function() sh("echo z >only && git add only && rm only", here) end
+update(1)
+while_asked = nil
+assert(hub("a") == "four" and sh("git show :only", here) == "z", "staged during the question: sent or lost")
+sh("git reset -q", here)
 
 -- A tracked file that .gitignore names later is not shown as deleted.
 sh("git checkout -q HEAD -- a && echo b >.gitignore", here)
@@ -116,8 +123,10 @@ end
 theirs("echo GITHUB >a")
 sh("echo MINE >a", here)
 update(2)
+assert(asked == nil and said:find("stash pop", 1, true), "a conflict of edits went on: " .. said)
 assert(sh("git stash show -p", here):find("+MINE", 1, true), "conflicting edits were lost")
-sh("git checkout -q -f && git stash drop -q", here)
+assert(sh("cat a", here) == "GITHUB", "conflict marks were left in the config")
+sh("git stash drop -q", here)
 -- ... and commits that do not fit leave everything as it was, uncommitted edits too.
 theirs("echo GITHUB2 >a")
 sh("echo MINE2 >a && git commit -qam mine2 && echo open >b", here)
@@ -136,8 +145,33 @@ sh("echo MINE >same && echo open >b", here)
 update(1)
 assert(asked == nil and sh("cat same b", here) == "MINE\nopen", "an untracked file was overwritten: " .. said)
 assert(sh("git stash list", here) == "", "edits were left in the stash")
-sh("rm same && git checkout -q b", here)
+sh("echo same >>.git/info/exclude", here)
 update(1)
+assert(asked == nil and sh("cat same", here) == "MINE", "an ignored file was overwritten")
+sh("rm same && git checkout -q b && : >.git/info/exclude", here)
+update(1)
+
+-- Names are shown as they are, and no tag goes along.
+sh("git config push.followTags true && git tag -a -m hidden hidden-tag && echo x >'z '", here)
+update(1)
+assert(asked:find('A\t"z "', 1, true), "a space at the end of a name is not shown")
+assert(sh("git -C hub.git tag") == "", "a tag was sent unseen")
+
+-- A commit made here while the sending runs: said plainly, and the next update joins the two.
+local system = vim.system
+vim.system = function(command, options, callback)
+	if command[4] == "update-ref" then
+		sh("echo m >meanwhile && git add meanwhile && git commit -qm meanwhile", here)
+	end
+	return system(command, options, callback)
+end
+sh("echo again >a", here)
+update(1)
+vim.system = system
+assert(
+	said:find("Sent to GitHub", 1, true) and said:find("once more", 1, true),
+	"a refused branch move was not explained: " .. said
+)
 
 -- Git that cannot start does not lock the command.
 local locked = dofile(root .. "/lua/config/update.lua")

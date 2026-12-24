@@ -45,28 +45,47 @@ end
 
 local function lines(text) return vim.split(text, "\n", { trimempty = true }) end
 
+-- A half-staged file cannot be carried over a pull or a send unchanged, so that is the user's to finish.
+local function refuse_staged()
+	if not try({ "diff", "--cached", "--quiet" }) then
+		error("Something is staged in " .. config_dir .. ". Commit or unstage it, then run :NvimUpdate again.", 0)
+	end
+end
+
 -- Local commits go on top of GitHub's. Uncommitted changes are set aside by git itself, which puts them
 -- back afterwards, also when it has to give up.
 local function pull(remote)
-	local out, note = try({ "rebase", "--autostash", remote })
+	-- Git would write over an ignored file of the same name without a word.
+	local new = git({ "diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", "HEAD..." .. remote })
+	for _, name in ipairs(vim.split(new, "\0", { trimempty = true })) do
+		if vim.uv.fs_lstat(config_dir .. "/" .. name) and not try({ "ls-files", "--error-unmatch", "--", name }) then
+			error("GitHub has a new file where one of yours lies; move yours away first: " .. name, 0)
+		end
+	end
+
+	local stashed = { "rev-parse", "--quiet", "--verify", "refs/stash" }
+	local before = try(stashed)
+	local out, why = try({ "rebase", "--autostash", remote })
 	if not out then
 		try({ "rebase", "--abort" })
 		error(
-			"GitHub's changes do not fit onto the ones here; nothing was changed. By hand: git -C "
-				.. config_dir
-				.. " rebase "
-				.. remote
-				.. "\n"
-				.. note,
+			("GitHub's changes do not fit onto the ones here; nothing was changed. By hand: git -C %s rebase %s\n%s"):format(
+				config_dir,
+				remote,
+				why
+			),
 			0
 		)
 	end
-	if (out .. note):find("safe in the stash", 1, true) then
-		notify(
-			"GitHub changed the same lines as your uncommitted edits. Yours are kept: git -C "
-				.. config_dir
-				.. " stash pop",
-			vim.log.levels.WARN
+	-- Edits that did not fit back are whole in a new stash entry; its wording differs between versions of
+	-- git. The conflict marks they left would break the next start.
+	if try(stashed) ~= before and git({ "stash", "list", "-1", "--format=%gs" }) == "autostash" then
+		git({ "reset", "--hard", "--quiet" })
+		error(
+			("Updated, but GitHub changed the same lines as your uncommitted edits. Yours are kept: git -C %s stash pop"):format(
+				config_dir
+			),
+			0
 		)
 	end
 end
@@ -79,6 +98,21 @@ local function snapshot(head)
 	local tree = git({ "write-tree" }, index)
 	vim.fn.delete(index.index)
 	return tree
+end
+
+-- Every name as it is: a space at its end or a control character must be seen in the question.
+local function changes(head, tree)
+	local fields =
+		vim.split(git({ "diff", "--name-status", "--no-renames", "-z", head, tree }), "\0", { trimempty = true })
+	local shown = {}
+	for i = 1, #fields - 1, 2 do
+		local name = vim.fn.strtrans(fields[i + 1])
+		if name:find("^%s") or name:find("%s$") then
+			name = '"' .. name .. '"'
+		end
+		table.insert(shown, fields[i] .. "\t" .. name)
+	end
+	return shown
 end
 
 local function question(branch, published, files, commits, remark)
@@ -106,6 +140,7 @@ local function update()
 	if branch == "" then
 		error("Detached HEAD is not supported", 0)
 	end
+	refuse_staged()
 	git({ "fetch", "--prune", "origin" }, NETWORK)
 	local remote = "refs/remotes/origin/" .. branch
 	local published = try({ "rev-parse", "--quiet", "--verify", remote }) ~= nil
@@ -117,7 +152,7 @@ local function update()
 	while true do
 		local head = git({ "rev-parse", "HEAD" })
 		local tree = snapshot(head)
-		local files = lines(git({ "diff", "--name-status", "--no-renames", head, tree }))
+		local files = changes(head, tree)
 		local commits = lines(
 			git(
 				published and { "log", "--oneline", remote .. ".." .. head }
@@ -131,6 +166,7 @@ local function update()
 			return notify("Up to date with GitHub. Nothing was sent; your changes stay on this computer.")
 		end
 
+		refuse_staged()
 		if git({ "rev-parse", "HEAD" }) == head then
 			local commit = head
 			if #files > 0 then
@@ -140,10 +176,17 @@ local function update()
 				)
 				commit = git({ "commit-tree", tree, "-p", head, "-m", message })
 			end
-			git({ "push", "origin", commit .. ":refs/heads/" .. branch }, NETWORK)
+			git({ "push", "--no-follow-tags", "origin", commit .. ":refs/heads/" .. branch }, NETWORK)
 			if commit ~= head then
 				-- The files are already as they were sent; only the branch and what is staged follow.
-				git({ "update-ref", "-m", "NvimUpdate", "refs/heads/" .. branch, commit, head })
+				if not try({ "update-ref", "-m", "NvimUpdate", "refs/heads/" .. branch, commit, head }) then
+					return notify(
+						"Sent to GitHub: "
+							.. commit:sub(1, 7)
+							.. ", but a commit was added here meanwhile. Run :NvimUpdate once more to join the two.",
+						vim.log.levels.WARN
+					)
+				end
 				git({ "reset", "--quiet" })
 			end
 			if not published then
