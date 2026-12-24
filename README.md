@@ -34,10 +34,10 @@ The start screen greets you with the current project and date, and lists the fil
 | **Python** | `basedpyright` + `ruff` | `ruff_format` | `venv-selector.nvim` for per-project environments |
 | **Rust** | `rustaceanvim` / `rust-analyzer`, `bacon-ls` | `rustfmt` | `crates.nvim` for Cargo dependencies; Taplo for TOML |
 | **Markdown** | `marksman` | LSP / project tooling | `render-markdown.nvim` |
-| **JavaScript / TypeScript** | `ts_ls`, `eslint`, `biome` | Biome where a `biome.json` exists, otherwise LSP | HTML, CSS, JSON and Emmet support |
+| **JavaScript / TypeScript** | `ts_ls`, `eslint`, `biome` | Biome on save where a `biome.json` exists; otherwise only `<leader>cf` | HTML, CSS, JSON and Emmet support |
 | **C / C++** | `clangd` | manual / LSP | systems development |
 | **Go** | `gopls` | LSP | Go development |
-| **JSON / YAML** | `jsonls`, `yamlls` + `SchemaStore.nvim` | LSP | schema-aware validation and completion |
+| **JSON / YAML** | `jsonls`, `yamlls` + `SchemaStore.nvim` | `<leader>cf` (LSP); JSON also Biome on save | schema-aware validation and completion |
 | **TOML** | `taplo` | LSP | Cargo/TOML intelligence |
 | **Docker** | `dockerls`, Docker Compose language service | LSP | Docker configuration |
 | **SQL** | Dadbod completion + `sqlfluff` diagnostics | `sqlfluff` | DB browser, saved queries, execution and schema completion |
@@ -80,6 +80,10 @@ Rust diagnostics are split intentionally:
 - `bacon-ls` owns Cargo diagnostics.
 - `crates.nvim` adds dependency/version intelligence inside `Cargo.toml`.
 - `taplo` provides TOML language support.
+
+## Format on save
+
+Saving runs the project's formatter (`stylua`, `ruff_format`, `rustfmt`, `sqlfluff`, Biome where there is a `biome.json`). JavaScript, TypeScript, JSON, CSS, SCSS, HTML and YAML are never handed to a language server on save, because that rewrites the whole file with the server's own defaults; a project that only has Prettier or ESLint gets no format on save. `<leader>cf` formats on request and may use the server.
 
 ## Database / SQL Workflow
 

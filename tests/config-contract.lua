@@ -114,5 +114,35 @@ assert(
 local p2, o2 = test_clipboard(nil, "1.2.3.4 1 2.3.4.5 22")
 assert(p2 == "osc52" and o2 == "", ("expected osc52+'', got %s + %s"):format(tostring(p2), tostring(o2)))
 
+-- 10. Saving must not let a language server reformat a file of these types; an
+-- explicit project formatter still runs, and <leader>cf still asks the server.
+local conform_spec = dofile(root .. "/lua/plugins/conform.lua")[1]
+local function on_save(ft)
+	local buf = vim.api.nvim_create_buf(false, true)
+	vim.bo[buf].filetype = ft
+	local got = conform_spec.opts.format_on_save(buf)
+	vim.api.nvim_buf_delete(buf, { force = true })
+	return got
+end
+for _, ft in ipairs({
+	"javascript",
+	"javascriptreact",
+	"typescript",
+	"typescriptreact",
+	"json",
+	"jsonc",
+	"css",
+	"scss",
+	"html",
+	"yaml",
+	"yaml.docker-compose",
+}) do
+	assert(on_save(ft).lsp_format == "never", ft .. " must not be formatted by a language server on save")
+end
+for _, ft in ipairs({ "lua", "python", "rust", "sql", "toml", "go" }) do
+	assert(on_save(ft).lsp_format == "fallback", ft .. " lost its format on save")
+end
+assert(read("lua/plugins/conform.lua"):match('async = true, lsp_format = "fallback"'), "<leader>cf must keep the LSP")
+
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

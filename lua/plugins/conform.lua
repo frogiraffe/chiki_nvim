@@ -19,16 +19,32 @@ return {
 				if disable_filetypes[ft] then
 					return nil
 				end
+				-- Their language servers rewrite the whole file with defaults the project never
+				-- chose (TypeScript gets 4 spaces), so on save only a project formatter from
+				-- formatters_by_ft touches them; <leader>cf still asks the server.
+				local ask_first = {
+					javascript = true,
+					javascriptreact = true,
+					typescript = true,
+					typescriptreact = true,
+					json = true,
+					jsonc = true,
+					css = true,
+					scss = true,
+					html = true,
+					yaml = true,
+				}
 				local sql_filetypes = { sql = true, mysql = true, plsql = true }
 				return {
 					-- SQLFluff is a Python CLI and can take noticeably longer to start than
 					-- Stylua/Ruff/Rustfmt, especially on its first invocation.
 					timeout_ms = sql_filetypes[ft] and 3000 or 500,
-					lsp_format = "fallback",
+					-- The first part, so yaml.docker-compose counts as yaml.
+					lsp_format = ask_first[ft:match("^[^.]*")] and "never" or "fallback",
 				}
 			end,
 			formatters = {
-				-- Only in projects with a biome.json; elsewhere the LSP fallback formats.
+				-- Only in projects with a biome.json; elsewhere nothing formats these on save.
 				biome = { require_cwd = true },
 				sqlfluff = {
 					-- Conform's built-in SQLFluff formatter requires a discovered config
