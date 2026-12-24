@@ -8,13 +8,33 @@ local function trim(value) return vim.trim(value or "") end
 
 local function notify(message, level) vim.notify(message, level or vim.log.levels.INFO, { title = "NvimUpdate" }) end
 
-local function git(args, callback)
+-- Whatever goes wrong, a later :NvimUpdate must be able to run: git that cannot start or hangs comes
+-- back as a failed result, and an error in a callback ends the update.
+local function git(args, callback, env)
 	local command = { "git", "-C", config_dir }
 	vim.list_extend(command, args)
 
-	vim.system(command, { text = true }, function(result)
-		vim.schedule(function() callback(result) end)
+	local function answer(result)
+		local ok, err = xpcall(callback, debug.traceback, result)
+		if not ok then
+			running = false
+			notify("Update stopped by an error: " .. err, vim.log.levels.ERROR)
+		end
+	end
+
+	local options =
+		{ text = true, timeout = 120000, env = vim.tbl_extend("force", { GIT_TERMINAL_PROMPT = "0" }, env or {}) }
+	local started, err = pcall(vim.system, command, options, function(result)
+		vim.schedule(function()
+			if result.code == 124 and trim(result.stderr) == "" then
+				result.stderr = "git " .. args[1] .. " did not finish within two minutes"
+			end
+			answer(result)
+		end)
 	end)
+	if not started then
+		vim.schedule(function() answer({ code = -1, stdout = "", stderr = tostring(err) }) end)
+	end
 end
 
 local function result_detail(result)
@@ -122,15 +142,25 @@ local function drop_stash(stash, callback)
 		return
 	end
 
-	git({ "stash", "drop", stash.ref }, function(drop_result)
-		if drop_result.code ~= 0 then
-			notify(
-				"Config was restored, but the safety stash could not be dropped automatically: "
-					.. result_detail(drop_result),
-				vim.log.levels.WARN
-			)
+	-- Another program may have stashed something meanwhile: only our own entry goes.
+	git({ "stash", "list", "--format=%H %gd" }, function(list_result)
+		local ref = (list_result.stdout or ""):match(stash.sha .. " (stash@{%d+})")
+		if list_result.code ~= 0 or not ref then
+			notify("Config was restored; its safety stash was not found and stays: " .. stash.sha, vim.log.levels.WARN)
+			callback()
+			return
 		end
-		callback()
+
+		git({ "stash", "drop", ref }, function(drop_result)
+			if drop_result.code ~= 0 then
+				notify(
+					"Config was restored, but the safety stash could not be dropped automatically: "
+						.. result_detail(drop_result),
+					vim.log.levels.WARN
+				)
+			end
+			callback()
+		end)
 	end)
 end
 
@@ -164,36 +194,35 @@ local function fail_and_restore(stash, result, prefix)
 	end)
 end
 
-local function commit_worktree(callback)
-	git({ "status", "--porcelain" }, function(status_result)
-		if status_result.code ~= 0 then
-			failed(status_result, "Could not inspect config changes")
+local function commit_index(callback)
+	local hostname = (uv.os_gethostname and uv.os_gethostname()) or "unknown-host"
+	local message = string.format("chore(nvim): sync from %s at %s", hostname, os.date("%Y-%m-%d %H:%M:%S"))
+
+	git({ "commit", "-m", message }, function(commit_result)
+		if commit_result.code ~= 0 then
+			failed(commit_result, "Could not commit local config changes")
 			return
 		end
+		callback()
+	end)
+end
 
-		if trim(status_result.stdout) == "" then
-			callback()
+-- Everything in the folder as one tree id, through an index of its own (or through the real one).
+local function write_tree(index, callback)
+	local env = index and { GIT_INDEX_FILE = index } or nil
+	git({ "add", "-A" }, function(add_result)
+		if add_result.code ~= 0 then
+			failed(add_result, "Could not read local config changes")
 			return
 		end
-
-		git({ "add", "-A" }, function(add_result)
-			if add_result.code ~= 0 then
-				failed(add_result, "Could not stage local config changes")
+		git({ "write-tree" }, function(tree_result)
+			if tree_result.code ~= 0 then
+				failed(tree_result, "Could not read local config changes")
 				return
 			end
-
-			local hostname = (uv.os_gethostname and uv.os_gethostname()) or "unknown-host"
-			local message = string.format("chore(nvim): sync from %s at %s", hostname, os.date("%Y-%m-%d %H:%M:%S"))
-
-			git({ "commit", "-m", message }, function(commit_result)
-				if commit_result.code ~= 0 then
-					failed(commit_result, "Could not commit local config changes")
-					return
-				end
-				callback()
-			end)
-		end)
-	end)
+			callback(trim(tree_result.stdout))
+		end, env)
+	end, env)
 end
 
 local function push_branch(branch, callback)
@@ -216,50 +245,89 @@ local function finish(branch, message)
 	end)
 end
 
--- The repository is public: what would leave this computer is shown first, and only a clear yes
--- sends it. Without one the changes stay here as they are, uncommitted.
-local function ask_and_send(branch, message)
-	git({ "status", "--porcelain", "--untracked-files=all" }, function(status_result)
-		if status_result.code ~= 0 then
-			failed(status_result, "Could not inspect config changes")
+local function nonempty_lines(result) return vim.split(vim.trim(result.stdout or ""), "\n", { trimempty = true }) end
+
+local ask_and_send
+
+-- Commits exactly what the question showed. A file that changed or appeared while it was open leads to
+-- a new question.
+local function send_shown(branch, message, shown_tree, has_files)
+	if not has_files then
+		finish(branch, message)
+		return
+	end
+	write_tree(nil, function(tree)
+		if tree == shown_tree then
+			commit_index(function() finish(branch, message) end)
 			return
 		end
+		git({ "reset", "--quiet" }, function(reset_result)
+			if reset_result.code ~= 0 then
+				failed(reset_result, "Files changed during the question and could not be unstaged")
+				return
+			end
+			ask_and_send(branch, message, "Something changed while this question was open.")
+		end)
+	end)
+end
 
-		git({ "log", "--oneline", "HEAD", "--not", "--remotes=origin" }, function(log_result)
-			if log_result.code ~= 0 then
-				failed(log_result, "Could not list unsent commits")
+-- The repository is public: what would leave this computer is shown first, and only a clear yes
+-- sends it. Without one the changes stay here as they are, uncommitted.
+function ask_and_send(branch, message, remark)
+	local index = vim.fn.tempname()
+	write_tree(index, function(tree)
+		vim.fn.delete(index)
+		git({ "diff", "--name-status", "--no-renames", "HEAD", tree }, function(files_result)
+			if files_result.code ~= 0 then
+				failed(files_result, "Could not inspect config changes")
 				return
 			end
 
-			local files = vim.split(vim.trim(status_result.stdout), "\n", { trimempty = true })
-			local commits = vim.split(vim.trim(log_result.stdout), "\n", { trimempty = true })
-			if #files + #commits == 0 then
-				notify((message or "Config synced") .. ". Nothing to send. Restart Neovim to load config changes.")
-				running = false
-				return
-			end
-
-			local lines = { "Send this to GitHub? Everybody can read it there." }
-			local function add(title, values)
-				if #values > 0 then
-					table.insert(lines, "")
-					table.insert(lines, title)
-					for _, value in ipairs(values) do
-						table.insert(lines, "  " .. vim.trim(value):gsub("^%?%?", "NEW"))
+			git({ "rev-parse", "--quiet", "--verify", "refs/remotes/origin/" .. branch }, function(remote_result)
+				local published = remote_result.code == 0
+				local range = published and { "origin/" .. branch .. "..HEAD" }
+					or { "HEAD", "--not", "--remotes=origin" }
+				git(vim.list_extend({ "log", "--oneline" }, range), function(log_result)
+					if log_result.code ~= 0 then
+						failed(log_result, "Could not list unsent commits")
+						return
 					end
-				end
-			end
-			add("Changed files:", files)
-			add("Commits:", commits)
 
-			-- Esc and Enter keep everything here.
-			if vim.fn.confirm(table.concat(lines, "\n"), "&Send\n&Keep here", 2) ~= 1 then
-				notify("Config updated from GitHub. Nothing was sent; your changes stay on this computer.")
-				running = false
-				return
-			end
+					local files, commits = nonempty_lines(files_result), nonempty_lines(log_result)
+					if published and #files + #commits == 0 then
+						notify(
+							(message or "Config synced") .. ". Nothing to send. Restart Neovim to load config changes."
+						)
+						running = false
+						return
+					end
 
-			commit_worktree(function() finish(branch, message) end)
+					local lines = { "Send this to GitHub? Everybody can read it there." }
+					if remark then
+						table.insert(lines, 1, remark)
+					end
+					local function add(title, values)
+						if #values > 0 then
+							vim.list_extend(lines, { "", title })
+							for _, value in ipairs(values) do
+								table.insert(lines, "  " .. value)
+							end
+						end
+					end
+					add("New branch:", published and {} or { branch })
+					add("Files (A new, M changed, D deleted):", files)
+					add("Commits:", commits)
+
+					-- Esc and Enter keep everything here.
+					if vim.fn.confirm(table.concat(lines, "\n"), "&Send\n&Keep here", 2) ~= 1 then
+						notify("Config updated from GitHub. Nothing was sent; your changes stay on this computer.")
+						running = false
+						return
+					end
+
+					send_shown(branch, message, tree, #files > 0)
+				end)
+			end)
 		end)
 	end)
 end
