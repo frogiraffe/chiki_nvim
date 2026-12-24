@@ -34,28 +34,30 @@ return {
 		},
 		init = function()
 			-- Close transient sidebars before writing a session so they aren't serialized.
-			-- A <leader>gO comparison stays open, but its diff options must not be written:
-			-- the copy is not restored, and the file's window would come back alone in diff mode.
+			-- A <leader>gO comparison is left alone (restarting its diff closes opened folds), so
+			-- its diff options are taken out of the written file instead: the copy is not restored,
+			-- and the file's window would come back alone in diff mode.
 			local clean = vim.api.nvim_create_augroup("chiki_persisted_clean", { clear = true })
-			local compared = {}
+			-- A highlight link no window uses; mksession writes it, which finds the window's part.
+			local marker = "ChikiCompared:Normal"
+			local marked = {}
 			vim.api.nvim_create_autocmd("User", {
 				pattern = "PersistedSavePre",
 				group = clean,
 				callback = function()
+					marked = {}
 					for _, win in ipairs(vim.api.nvim_list_wins()) do
 						if vim.api.nvim_win_is_valid(win) then
 							local buf = vim.api.nvim_win_get_buf(win)
+							local copy = vim.b[buf].disk_copy
 							if TRANSIENT_FILETYPES[vim.bo[buf].filetype] then
 								pcall(vim.api.nvim_win_close, win, true)
+							elseif copy and vim.api.nvim_buf_is_valid(copy) and vim.wo[win].diff then
+								local old = vim.wo[win].winhighlight
+								marked[win] = old
+								vim.wo[win][0].winhighlight = old == "" and marker or old .. "," .. marker
 							end
 						end
-					end
-					compared = vim.tbl_filter(function(win)
-						local copy = vim.b[vim.api.nvim_win_get_buf(win)].disk_copy
-						return copy ~= nil and vim.api.nvim_buf_is_valid(copy) and vim.wo[win].diff
-					end, vim.api.nvim_list_wins())
-					for _, win in ipairs(compared) do
-						vim.api.nvim_win_call(win, vim.cmd.diffoff)
 					end
 				end,
 			})
@@ -63,11 +65,40 @@ return {
 				pattern = "PersistedSavePost",
 				group = clean,
 				callback = function()
-					for _, win in ipairs(compared) do
+					if not next(marked) then
+						return
+					end
+					for win, old in pairs(marked) do
 						if vim.api.nvim_win_is_valid(win) then
-							vim.api.nvim_win_call(win, vim.cmd.diffthis)
+							vim.wo[win][0].winhighlight = old
 						end
 					end
+					-- Each window's part starts at arglocal/argglobal. Without these lines the
+					-- window gets on load what any window of that file gets.
+					local lines, parts = vim.fn.readfile(vim.v.this_session), { {} }
+					for _, line in ipairs(lines) do
+						if line == "argglobal" or line:match("^arglocal") then
+							parts[#parts + 1] = {}
+						end
+						table.insert(parts[#parts], line)
+					end
+					local diff_options = {}
+					for _, name in ipairs({ "diff", "scrollbind", "cursorbind", "wrap", "foldenable" }) do
+						diff_options[name], diff_options["no" .. name] = true, true
+					end
+					for _, name in ipairs({ "foldmethod", "foldlevel", "foldcolumn" }) do
+						diff_options[name] = true
+					end
+					local kept = {}
+					for _, part in ipairs(parts) do
+						local compared = table.concat(part, "\n"):find(marker, 1, true) ~= nil
+						for _, line in ipairs(part) do
+							if not (compared and diff_options[line:match("^setlocal (%a+)")]) then
+								kept[#kept + 1] = (line:gsub(",?" .. marker, ""))
+							end
+						end
+					end
+					vim.fn.writefile(kept, vim.v.this_session)
 				end,
 			})
 

@@ -224,23 +224,45 @@ vim.wo.diff = false
 
 -- 14. <leader>gO puts the file as on disk beside the buffer and takes it away again.
 local file = vim.fn.tempname()
-vim.fn.writefile({ "on disk" }, file)
+local disk = {}
+for i = 1, 200 do
+	disk[i] = "line " .. i
+end
+vim.fn.writefile(disk, file)
 vim.cmd.edit(file)
-vim.api.nvim_buf_set_lines(0, 0, -1, false, { "in the buffer" })
+vim.api.nvim_buf_set_lines(0, 99, 100, false, { "in the buffer" })
 local compare = vim.fn.maparg("<leader>gO", "n", false, true).callback
 compare()
 local copy = vim.fn.win_findbuf(vim.b.disk_copy)[1]
 assert(copy and vim.wo.diff and vim.wo[copy].diff, "the two windows must be in diff mode")
-assert(vim.api.nvim_buf_get_lines(vim.b.disk_copy, 0, -1, false)[1] == "on disk", "the copy must hold the disk text")
--- A session written meanwhile must not keep the diff: the copy is not restored with it.
+assert(vim.api.nvim_buf_get_lines(vim.b.disk_copy, 99, 100, false)[1] == "line 100", "the copy must hold the disk text")
+-- A session written meanwhile must leave the open comparison as it is, and must not keep
+-- the diff: the copy is not restored with it.
 dofile(root .. "/lua/plugins/persisted.lua")[1].init()
 local session = vim.fn.tempname()
+local function look()
+	return {
+		level = vim.wo.foldlevel,
+		closed = vim.fn.foldclosed(20),
+		view = vim.fn.winsaveview(),
+		highlight = vim.wo.winhighlight,
+	}
+end
+vim.cmd("normal! 20Gzo")
+assert(vim.wo.foldlevel == 0 and vim.fn.foldclosed(20) == -1, "one fold must be open for this check")
+local before = look()
 vim.api.nvim_exec_autocmds("User", { pattern = "PersistedSavePre" })
 vim.cmd("mksession! " .. vim.fn.fnameescape(session))
 vim.api.nvim_exec_autocmds("User", { pattern = "PersistedSavePost" })
+assert(vim.deep_equal(look(), before), "the save moved the comparison: " .. vim.inspect(look()))
 for _, line in ipairs(vim.fn.readfile(session)) do
 	assert(
-		line ~= "setlocal diff" and not line:find("fdm=diff") and not line:find("foldmethod=diff"),
+		not line:find("ChikiCompared")
+			and not line:find("^setlocal diff$")
+			and not line:find("^setlocal scrollbind")
+			and not line:find("^setlocal cursorbind")
+			and not line:find("fdm=diff")
+			and not line:find("foldmethod=diff"),
 		"saved: " .. line
 	)
 end
