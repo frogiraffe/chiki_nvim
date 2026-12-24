@@ -204,6 +204,8 @@ Plugins are **lazy by default** (`defaults.lazy = true`), so every spec must dec
 - Core Neovim options initialize before eager plugins.
 - Plugin specs are auto-imported and lazy by default; each one is loaded by filetype, command, key, or event.
 - LazyVim's `LazyFile` event (`BufReadPost`/`BufNewFile`/`BufWritePre`) loads LSP, Treesitter, linting and todo-comments only once a real file is open, never for the dashboard.
+- Opening a file does not load the completion engine: `lsp.lua` hands the servers a static copy of blink.cmp's capabilities (the contract test compares the two), and blink loads on the first insert or command line.
+- lazy.nvim does not check for plugin updates in the background; `:Lazy check` does it on request.
 - mini.nvim is installed as separate modules (`mini.ai`, `mini.pairs`, `mini.icons`, `mini.diff`, `mini.operators`, `mini.move`, `mini.bracketed`, `mini.splitjoin`, `mini.hues`), each loaded when needed instead of the whole bundle at startup. `mini.icons` loads on first use and transparently stands in for `nvim-web-devicons`.
 - Language servers are declared once in a single `servers` table in `lua/plugins/lsp.lua`, which drives configuration, enabling, and Mason installation.
 - nvim-lint is the single linting engine (ALE was removed): linters are listed per filetype, skipped quietly when not installed, and run debounced.

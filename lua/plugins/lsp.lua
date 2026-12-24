@@ -96,6 +96,35 @@ local servers = {
 	taplo = {},
 }
 
+-- What the servers are told the editor can do: a copy of blink.cmp's
+-- get_lsp_capabilities(), so that opening a file does not load the completion engine
+-- (it loads on the first insert). tests/config-contract.lua fails when the two differ.
+local capabilities = {
+	textDocument = {
+		completion = {
+			completionItem = {
+				snippetSupport = true,
+				commitCharactersSupport = false,
+				documentationFormat = { "markdown", "plaintext" },
+				deprecatedSupport = true,
+				preselectSupport = false,
+				tagSupport = { valueSet = { 1 } },
+				insertReplaceSupport = true,
+				resolveSupport = {
+					properties = { "documentation", "detail", "additionalTextEdits", "command", "data" },
+				},
+				insertTextModeSupport = { valueSet = { 1 } },
+				labelDetailsSupport = true,
+			},
+			completionList = {
+				itemDefaults = { "commitCharacters", "editRange", "insertTextFormat", "insertTextMode", "data" },
+			},
+			contextSupport = true,
+			insertTextMode = 1,
+		},
+	},
+}
+
 return {
 	{
 		"mason-org/mason.nvim",
@@ -145,17 +174,14 @@ return {
 		dependencies = {
 			"mason-org/mason.nvim",
 			"mason-org/mason-lspconfig.nvim",
-			"saghen/blink.cmp",
 		},
-		config = function()
-			local capabilities = require("blink.cmp").get_lsp_capabilities()
-			capabilities.workspace = capabilities.workspace or {}
-			capabilities.workspace.fileOperations = {
-				didRename = true,
-				willRename = true,
-			}
-
-			vim.lsp.config("*", { capabilities = capabilities })
+		opts = { capabilities = capabilities },
+		config = function(_, opts)
+			vim.lsp.config("*", {
+				capabilities = vim.tbl_deep_extend("force", opts.capabilities, {
+					workspace = { fileOperations = { didRename = true, willRename = true } },
+				}),
+			})
 
 			for name, config in pairs(servers) do
 				if next(config) ~= nil then

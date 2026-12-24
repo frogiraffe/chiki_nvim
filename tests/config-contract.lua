@@ -225,5 +225,25 @@ for _, key in ipairs(dofile(root .. "/lua/plugins/persisted.lua")[1].keys) do
 end
 assert(keys["<leader>qs"] and keys["<leader>qS"], "session keys missing")
 
+-- 15. The static LSP capabilities are exactly blink.cmp's, and opening a file must not
+-- pull blink or lazydev in again.
+local lsp_spec, blink_spec = nil, dofile(root .. "/lua/plugins/blink.lua")[1]
+for _, spec in ipairs(dofile(root .. "/lua/plugins/lsp.lua")) do
+	lsp_spec = spec[1] == "neovim/nvim-lspconfig" and spec or lsp_spec
+end
+assert(not vim.inspect(lsp_spec.dependencies):find("blink"), "lspconfig must not depend on blink.cmp")
+assert(not vim.inspect(blink_spec.dependencies):find("lazydev"), "blink.cmp must not depend on lazydev")
+local blink_dir = vim.fn.stdpath("data") .. "/lazy/blink.cmp/lua/"
+if vim.fn.isdirectory(blink_dir) == 1 then
+	package.path = blink_dir .. "?.lua;" .. blink_dir .. "?/init.lua;" .. package.path
+	local theirs = require("blink.cmp.sources.lib").get_lsp_capabilities()
+	assert(
+		vim.deep_equal(lsp_spec.opts.capabilities, theirs),
+		"lsp.lua's capabilities differ from blink.cmp's; update them to:\n" .. vim.inspect(theirs)
+	)
+else
+	print("SKIP: blink.cmp is not installed, capabilities not compared")
+end
+
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

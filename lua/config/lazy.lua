@@ -37,9 +37,9 @@ require("lazy").setup({
 	-- from provisioning/checking hererocks and keeps :checkhealth clean.
 	rocks = { enabled = false },
 	install = { colorscheme = { "minisummer", "habamax" } },
+	-- Nothing showed the hourly background check; :Lazy check asks when wanted.
 	checker = {
-		enabled = true,
-		notify = false,
+		enabled = false,
 	},
 	change_detection = {
 		notify = false,

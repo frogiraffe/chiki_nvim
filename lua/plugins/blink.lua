@@ -5,7 +5,7 @@ return {
 		version = "1.*",
 		-- blink's built-in snippet source reads friendly-snippets and expands them
 		-- with Neovim's own vim.snippet; <Tab>/<S-Tab> jump between placeholders.
-		dependencies = { "rafamadriz/friendly-snippets", "folke/lazydev.nvim" },
+		dependencies = { "rafamadriz/friendly-snippets" },
 		---@module 'blink.cmp'
 		---@type blink.cmp.Config
 		opts = {
