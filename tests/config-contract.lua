@@ -114,6 +114,36 @@ vim.fn.writefile({}, crate .. "/Cargo.toml")
 assert(vim.deep_equal(rust_diagnostics(), { 0, 0 }), "Cargo errors are shown twice")
 vim.fn.delete(crate, "rf")
 
+-- bacon-ls has to start at the workspace, not in the member's folder.
+if vim.fn.executable("cargo") == 1 then
+	local config
+	local real_config, real_enable = vim.lsp.config, vim.lsp.enable
+	vim.lsp.config = function(name, given) config = name == "bacon_ls" and given or config end
+	vim.lsp.enable = function() end
+	for _, spec in ipairs(dofile(root .. "/lua/plugins/lsp.lua")) do
+		if spec[1] == "neovim/nvim-lspconfig" then
+			spec.config(nil, spec.opts)
+		end
+	end
+	vim.wait(20, function() return false end) -- the scheduled enable
+	vim.lsp.config, vim.lsp.enable = real_config, real_enable
+	local workspace = vim.fn.tempname()
+	vim.fn.mkdir(workspace .. "/member/src", "p")
+	workspace = vim.uv.fs_realpath(workspace)
+	vim.fn.writefile({ "[workspace]", 'members = ["member"]', 'resolver = "2"' }, workspace .. "/Cargo.toml")
+	vim.fn.writefile({ "[package]", 'name = "member"', 'version = "0.1.0"' }, workspace .. "/member/Cargo.toml")
+	vim.fn.writefile({ "fn main() {}" }, workspace .. "/member/src/main.rs")
+	local found
+	local buf = vim.fn.bufadd(workspace .. "/member/src/main.rs")
+	config.root_dir(buf, function(dir) found = dir end)
+	assert(vim.wait(10000, function() return found ~= nil end), "bacon-ls found no root")
+	assert(found == workspace, "bacon-ls starts in " .. found)
+	vim.api.nvim_buf_delete(buf, { force = true })
+	vim.fn.delete(workspace, "rf")
+else
+	print("SKIP: cargo is not installed, the root of bacon-ls not checked")
+end
+
 assert(
 	lsp_src:match('clangd = { capabilities = { offsetEncoding = { "utf%-16" } } }'),
 	"clangd needs its own encoding key"

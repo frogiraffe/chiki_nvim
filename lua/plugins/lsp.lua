@@ -37,8 +37,26 @@ local servers = {
 	-- It reads settings (init_options are ignored without a word) and runs Cargo itself.
 	bacon_ls = {
 		settings = {
-			bacon_ls = { backend = "cargo", cargo = { command = "clippy" } },
+			bacon_ls = {
+				backend = "cargo",
+				cargo = { command = "clippy", extraArgs = { "--workspace", "--all-targets" } },
+			},
 		},
+		-- The whole workspace: started in the folder of one member it shows nothing.
+		root_dir = function(buf, on_dir)
+			local folder = vim.fs.root(buf, "Cargo.toml")
+			if not folder then
+				return
+			end
+			vim.system(
+				{ "cargo", "locate-project", "--workspace", "--message-format", "plain" },
+				{ cwd = folder, text = true },
+				vim.schedule_wrap(function(result)
+					local manifest = vim.trim(result.stdout or "")
+					on_dir(result.code == 0 and manifest ~= "" and vim.fs.dirname(manifest) or folder)
+				end)
+			)
+		end,
 	},
 	-- Without these the server sends no inlay hints at all.
 	ts_ls = {
