@@ -9,6 +9,8 @@ map("n", "<leader>fn", "<cmd>enew<cr>", { desc = "New File" })
 map("n", "<leader>qq", "<cmd>qa<cr>", { desc = "Quit All" })
 map("n", "<Esc>", "<cmd>nohlsearch<cr>", { desc = "Clear Search Highlight" })
 
+map({ "n", "x" }, "<leader>a", function() require("config.agent-send").send() end, { desc = "Send Lines to Agent" })
+
 -- What changed, e.g. after an agent edited the file: against git in place, or the buffer
 -- beside the file as it is on disk now.
 map("n", "<leader>go", function()

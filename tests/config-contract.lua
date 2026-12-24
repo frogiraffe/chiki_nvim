@@ -245,5 +245,20 @@ else
 	print("SKIP: blink.cmp is not installed, capabilities not compared")
 end
 
+-- 16. <leader>a: each agent's way of naming lines, and nothing that could press a key or
+-- answer a permission prompt.
+local send = require("config.agent-send")
+assert(send.reference("claude", "a.lua", 10, 24) == "@a.lua#L10-24 ", "claude reference")
+assert(send.reference("claude", "a.lua", 7, 7) == "@a.lua#L7 ", "claude single line")
+assert(send.reference("codex", "a.lua", 10, 24) == "a.lua:10-24 ", "codex reference")
+assert(send.reference("agy", "a.lua", 7, 7) == "a.lua:7 ", "agy single line")
+assert(send.reference("claude", "my dir/a.lua", 1, 2) == '@"my dir/a.lua#L1-2" ', "claude path with spaces")
+assert(send.reference("codex", "my dir/a.lua", 1, 2) == '"my dir/a.lua:1-2" ', "codex path with spaces")
+local send_src = read("lua/config/agent-send.lua")
+assert(not send_src:match("send%-keys"), "agent-send must paste, never send keys")
+assert(send_src:match('"paste%-buffer", "%-p"'), "agent-send must use a bracketed paste")
+assert(send_src:match('startswith%(waiting, "ask"%)'), "agent-send must refuse while the agent asks")
+assert(vim.fn.maparg("<leader>a", "n") ~= "" and vim.fn.maparg("<leader>a", "x") ~= "", "<leader>a missing")
+
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

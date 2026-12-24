@@ -99,6 +99,16 @@ For example after an agent edited the open file:
 
 In a floating terminal (lazygit) `Ctrl+h/j/k/l` go to the program; in a split terminal (`Ctrl+/`) they move between windows.
 
+## Sending lines to an agent
+
+In tmux, with Claude Code, Codex or agy in a pane of the same window:
+
+```text
+<leader>a     Put "@path#L10-24 " (Claude) or "path:10-24 " (Codex, agy) into its prompt
+```
+
+It takes the current line or the selection, asks which pane when there are several, and never presses Enter. It refuses while that agent is asking for a permission or an answer, and when the file has unsaved changes.
+
 ## Database / SQL Workflow
 
 Dadbod is integrated directly with Blink completion:
@@ -188,6 +198,7 @@ Aerial remains available but is loaded only when requested:
 │   │   ├── autocmds.lua      # Core lifecycle/filetype behavior
 │   │   ├── theme.lua         # Syntax hues and UI colors, derived at run time
 │   │   ├── dashboard.lua     # Start screen greeting and changed files
+│   │   ├── agent-send.lua    # <leader>a: line references into an agent's tmux pane
 │   │   ├── sql.lua           # Shared SQLFluff dialect resolution
 │   │   └── update.lua        # :NvimUpdate (required only when the command runs)
 │   ├── lualine/themes/       # Statusline theme fed by theme.lua
