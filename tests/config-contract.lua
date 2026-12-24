@@ -1,4 +1,6 @@
 -- Headless contract checks that run without network or external LSP binaries:
+-- The full-config run starts Nvim for real (it moves old undo history, as any start does):
+-- to try a copy of the config, point XDG_STATE_HOME and XDG_CACHE_HOME elsewhere too.
 -- NVIM_APPNAME=... or XDG_CONFIG_HOME=... nvim --headless -i NONE -n -u NONE '+lua dofile("tests/config-contract.lua")'
 -- Or with the full config:
 -- nvim --headless -i NONE -n '+lua dofile("tests/config-contract.lua")'
@@ -273,6 +275,10 @@ local function sent(pane)
 	vim.env.TMUX, vim.env.TMUX_PANE = "socket,1,0", "%0"
 	vim.system = function(cmd)
 		calls[#calls + 1] = cmd[3]
+		if cmd[3] == "paste-buffer" then
+			assert(vim.tbl_contains(cmd, "-p"), "the paste must be bracketed")
+			assert(cmd[#cmd - 1] == "-t" and cmd[#cmd] == "%1", "the paste must go to the agent's pane")
+		end
 		local out = ({
 			["list-panes"] = "%1|1|agy|/",
 			display = table.concat({ "agy", pane.bracketed or "1", pane.kind or "", pane.by or "", "/" }, "|"),
@@ -295,6 +301,7 @@ for why, pane in pairs({
 	["a bell mark"] = { by = "bell" },
 	["a confirm footer"] = { screen = "Run this?\n  enter confirm  esc dismiss" },
 	["a pointed menu"] = { screen = "❯ 1. Yes\n  2. No" },
+	["a menu pointed at its last answer"] = { screen = "  1. Yes\n❯ 2. No" },
 	["no bracketed paste"] = { bracketed = "0" },
 }) do
 	assert(not sent(pane), "agent-send must refuse on " .. why)
@@ -347,6 +354,10 @@ local treesitter_src = read("lua/plugins/treesitter.lua")
 for _, parser in ipairs({ "fish", "kdl", "luau", "scss" }) do
 	assert(treesitter_src:match('"' .. parser .. '",'), parser .. " parser missing")
 end
+
+-- The files opened above must not be saved over this folder's session on exit.
+vim.g.persisting = false
+pcall(vim.api.nvim_del_augroup_by_name, "Persisted")
 
 print("PASS: all chiki_nvim config contracts verified")
 vim.cmd("qa!")

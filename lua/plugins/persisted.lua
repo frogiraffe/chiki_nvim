@@ -49,16 +49,32 @@ return {
 				end,
 			})
 
-			-- Picking another session saves this one first, and takes its saved files out of
-			-- the buffer list so they do not join the other folder's session.
+			-- Picking another session saves this one first and takes its saved files out of the
+			-- buffer list, so they do not join the other folder's session. Done after the choice,
+			-- right before the file is read (LoadPre): picking this folder's own session must not
+			-- overwrite what is being restored.
+			local switch = vim.api.nvim_create_augroup("chiki_persisted_switch", { clear = true })
+			local left
 			vim.api.nvim_create_autocmd("User", {
 				pattern = "PersistedSelectPre",
-				group = vim.api.nvim_create_augroup("chiki_persisted_switch", { clear = true }),
+				group = switch,
+				callback = function() left = { dir = vim.fn.getcwd(), session = require("persisted").current() } end,
+			})
+			vim.api.nvim_create_autocmd("User", {
+				pattern = "PersistedLoadPre",
+				group = switch,
 				callback = function()
-					if not vim.g.persisting then
+					local from = left
+					left = nil
+					if not from or vim.g.persisted_loaded_session == from.session then
 						return
 					end
-					require("persisted").save({ auto = true })
+					if vim.g.persisting then
+						-- The session file records the folder it is written from.
+						local picked = vim.fn.chdir(from.dir)
+						require("persisted").save({ auto = true, session = from.session })
+						vim.fn.chdir(picked)
+					end
 					for _, buf in ipairs(vim.api.nvim_list_bufs()) do
 						if vim.bo[buf].buflisted and vim.bo[buf].buftype == "" and not vim.bo[buf].modified then
 							pcall(vim.api.nvim_buf_delete, buf, {})

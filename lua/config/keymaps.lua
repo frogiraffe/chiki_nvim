@@ -63,6 +63,7 @@ local function compare_with_disk()
 	vim.api.nvim_set_current_win(win)
 	vim.cmd.diffthis()
 	vim.b[buf].disk_copy = copy
+	local tab = vim.api.nvim_get_current_tabpage()
 
 	-- Closing either side ends the diff and leaves no scratch window behind.
 	local closed = vim.api.nvim_create_autocmd("WinClosed", {
@@ -81,7 +82,12 @@ local function compare_with_disk()
 			pcall(vim.api.nvim_del_autocmd, closed)
 			-- With the file's window closed, the copy's window stays and shows the file
 			-- again, with the diff options it had there.
-			local windows = vim.api.nvim_win_is_valid(win) and { win } or vim.fn.win_findbuf(buf)
+			local windows = vim.api.nvim_win_is_valid(win) and { win }
+				-- This tab only: another tab may hold its own diff of the file.
+				or vim.tbl_filter(
+					function(w) return vim.api.nvim_win_get_tabpage(w) == tab end,
+					vim.fn.win_findbuf(buf)
+				)
 			for _, window in ipairs(windows) do
 				vim.api.nvim_win_call(window, vim.cmd.diffoff)
 			end

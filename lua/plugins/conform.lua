@@ -48,7 +48,8 @@ return {
 					timeout_ms = sql_filetypes[ft] and 3000 or 500,
 					lsp_format = only_project and "never" or "fallback",
 					-- No "Formatters unavailable" outside Biome projects: nothing is expected.
-					quiet = only_project,
+					-- A Biome project still hears that Biome is missing.
+					quiet = only_project and not vim.fs.root(bufnr, { "biome.json", "biome.jsonc" }),
 				}
 			end,
 			formatters = {

@@ -47,9 +47,13 @@ end
 -- is marked while you look at the window. So read the pane too, as asks() in tmux's
 -- agent-mark.sh does: the line of keys under a question, or a pointed, numbered answer.
 local function question_on_screen(id)
-	local lines = vim.split(tmux("capture-pane", "-p", "-t", id) or "", "\n", { plain = true })
+	local screen = tmux("capture-pane", "-p", "-t", id)
+	if not screen then
+		return true -- unreadable: do not guess
+	end
+	local lines = vim.split(screen, "\n", { plain = true })
 	lines = vim.tbl_filter(function(line) return line:find("%S") end, lines)
-	local pointed = false
+	local pointed, numbered = false, false
 	for i = math.max(1, #lines - 11), #lines do
 		local line = lines[i]:lower()
 		for _, hint in ipairs({ "cancel", "reject", "go back", "dismiss", "discard" }) do
@@ -62,10 +66,14 @@ local function question_on_screen(id)
 				return true
 			end
 		end
-		if pointed and line:gsub("│", " "):find("^%s*%d+%. ") then
+		local plain = line:gsub("│", " ")
+		local option = plain:find("^%s*%d+%. ") ~= nil
+		local pointer = plain:find("^%s*❯ *%d+%. ") ~= nil
+		-- The pointer may be on the first answer or, after moving down, on the last.
+		if (pointed and option) or (pointer and numbered) then
 			return true
 		end
-		pointed = line:find("❯ *%d+%. ") ~= nil
+		pointed, numbered = pointer, option
 	end
 	return false
 end

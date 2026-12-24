@@ -94,7 +94,7 @@ For example after an agent edited the open file:
 <leader>gO    Buffer beside the file as it is on disk now; again (or q in the copy) to close
 ]c / [c       Next / previous change in a diff window (next / previous comment elsewhere)
 <leader>qs    Restore this folder's session
-<leader>qS    Pick a session
+<leader>qS    Pick a session (the one you leave is saved first)
 ```
 
 In a floating terminal (lazygit) `Ctrl+h/j/k/l` go to the program; in a split terminal (`Ctrl+/`) they move between windows.
