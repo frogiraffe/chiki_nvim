@@ -91,20 +91,33 @@ end
 -- lazy.nvim cannot read every pkg.json and then skips all build steps in silence.
 assert(lazy_src:match('sources = { "lazy", "rockspec" }'), "lazy.nvim must not read packspec files")
 
--- rust-analyzer's own diagnostics: off in a Cargo project (bacon-ls), on for a single file.
+-- rust-analyzer's own diagnostics: dropped in a Cargo project (bacon-ls), kept for a single file.
 dofile(root .. "/lua/plugins/rustacean.lua")[1].init()
-package.loaded["rustaceanvim.config.server"] = {
-	load_rust_analyzer_settings = function(_, opts) return vim.deepcopy(opts.default_settings) end,
-}
-local crate = vim.fn.tempname()
+local crate, handlers = vim.fn.tempname(), vim.g.rustaceanvim.server.handlers
 vim.fn.mkdir(crate, "p")
-local rust = vim.g.rustaceanvim.server
-local function rust_diagnostics() return rust.settings(crate, rust.default_settings)["rust-analyzer"].diagnostics end
-assert(rust_diagnostics() == nil, "a single Rust file lost its diagnostics")
+local uri = vim.uri.from_fname(crate .. "/main.rs")
+local function rust_diagnostics()
+	local got = {}
+	for method, result in pairs({
+		["textDocument/publishDiagnostics"] = { uri = uri, diagnostics = { "error" } },
+		["textDocument/diagnostic"] = { kind = "full", items = { "error" } },
+	}) do
+		local theirs = vim.lsp.handlers[method]
+		vim.lsp.handlers[method] = function(_, passed) got[#got + 1] = #(passed.diagnostics or passed.items) end
+		handlers[method](nil, result, { method = method, params = { textDocument = { uri = uri } } })
+		vim.lsp.handlers[method] = theirs
+	end
+	return got
+end
+assert(vim.deep_equal(rust_diagnostics(), { 1, 1 }), "a single Rust file lost its diagnostics")
 vim.fn.writefile({}, crate .. "/Cargo.toml")
-assert(rust_diagnostics().enable == false, "Cargo errors are shown twice")
-package.loaded["rustaceanvim.config.server"] = nil
+assert(vim.deep_equal(rust_diagnostics(), { 0, 0 }), "Cargo errors are shown twice")
 vim.fn.delete(crate, "rf")
+
+assert(
+	lsp_src:match('clangd = { capabilities = { offsetEncoding = { "utf%-16" } } }'),
+	"clangd needs its own encoding key"
+)
 
 -- SQLFluff has to know the file: it looks for the project's settings from there.
 package.loaded.lint = { linters = { sqlfluff = {} }, _resolve_linter_by_ft = function() return { "sqlfluff" } end }
@@ -120,6 +133,12 @@ assert(
 	table.concat(linted, " "):find("--stdin-filename " .. vim.api.nvim_buf_get_name(0) .. " -", 1, true),
 	vim.inspect(linted)
 )
+-- ... except in a folder that does not exist yet, where it would fail.
+linted = nil
+vim.api.nvim_buf_set_name(0, vim.fn.tempname() .. "/new/query.sql")
+vim.api.nvim_exec_autocmds("InsertLeave", { group = "chiki_lint", buf = 0 })
+assert(vim.wait(1000, function() return linted ~= nil end), "SQLFluff did not run for a new folder")
+assert(not vim.tbl_contains(linted, "--stdin-filename"), "SQLFluff was sent to a folder that is not there")
 vim.fn.executable = is_executable
 vim.api.nvim_del_augroup_by_name("chiki_lint")
 package.loaded.lint = nil

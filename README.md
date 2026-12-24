@@ -6,7 +6,7 @@ The configuration uses `lazy.nvim` directly. It adopts LazyVim's structure and l
 
 ## Requirements
 
-- **Neovim:** `>= 0.12`
+- **Neovim:** `>= 0.13`
 - **Install path:** `~/.config/nvim`
 - **Core CLI tools:** `git`, `ripgrep`, `fd`, `lazygit`; optional: `yazi`
 - **Font:** a Nerd Font, e.g. JetBrains Mono Nerd Font
@@ -77,7 +77,7 @@ The selected environment is applied to the Neovim process and Python LSP workflo
 Rust diagnostics are split intentionally:
 
 - `rust-analyzer` / Rustaceanvim provides language intelligence.
-- `bacon-ls` owns the diagnostics: in a Cargo project it runs Clippy on save. rust-analyzer shows its own only in a file without one, so nothing appears twice.
+- `bacon-ls` owns the diagnostics: in a Cargo project it runs Clippy on save. rust-analyzer's own are shown only in a file without one, so nothing appears twice. (rust-analyzer itself stops checking such a file once a Cargo project is open in the same Neovim.)
 - `crates.nvim` adds dependency/version intelligence inside `Cargo.toml`.
 - `tombi` provides TOML language support.
 
