@@ -232,10 +232,25 @@ compare()
 local copy = vim.fn.win_findbuf(vim.b.disk_copy)[1]
 assert(copy and vim.wo.diff and vim.wo[copy].diff, "the two windows must be in diff mode")
 assert(vim.api.nvim_buf_get_lines(vim.b.disk_copy, 0, -1, false)[1] == "on disk", "the copy must hold the disk text")
+-- A session written meanwhile must not keep the diff: the copy is not restored with it.
+dofile(root .. "/lua/plugins/persisted.lua")[1].init()
+local session = vim.fn.tempname()
+vim.api.nvim_exec_autocmds("User", { pattern = "PersistedSavePre" })
+vim.cmd("mksession! " .. vim.fn.fnameescape(session))
+vim.api.nvim_exec_autocmds("User", { pattern = "PersistedSavePost" })
+for _, line in ipairs(vim.fn.readfile(session)) do
+	assert(
+		line ~= "setlocal diff" and not line:find("fdm=diff") and not line:find("foldmethod=diff"),
+		"saved: " .. line
+	)
+end
+vim.fn.delete(session)
+assert(vim.wo.diff and vim.wo[copy].diff, "the comparison must survive the save")
 compare()
 vim.wait(100, function() return false end)
 assert(#vim.api.nvim_list_wins() == 1 and not vim.wo.diff and not vim.b.disk_copy, "the comparison must close cleanly")
-vim.bo.modified = false
+-- Gone from the list first: Neovim watches open files and would report the removal.
+vim.cmd("bwipeout!")
 vim.fn.delete(file)
 
 local keys = {}
@@ -274,12 +289,15 @@ assert(send.reference("agy", "a.lua", 7, 7) == "a.lua:7 ", "agy single line")
 assert(send.reference("claude", "my dir/a.lua", 1, 2) == '@"my dir/a.lua#L1-2" ', "claude path with spaces")
 assert(send.reference("codex", "my dir/a.lua", 1, 2) == '"my dir/a.lua:1-2" ', "codex path with spaces")
 -- Run it against a pretend tmux to see when it pastes.
-local function sent(pane)
+local function sent(pane, before_paste)
 	local calls = {}
 	local system, tmux_env, pane_env = vim.system, vim.env.TMUX, vim.env.TMUX_PANE
 	vim.env.TMUX, vim.env.TMUX_PANE = "socket,1,0", "%0"
 	vim.system = function(cmd)
 		calls[#calls + 1] = cmd[3]
+		if cmd[3] == "list-panes" and before_paste then
+			before_paste()
+		end
 		if cmd[3] == "paste-buffer" then
 			assert(vim.tbl_contains(cmd, "-p"), "the paste must be bracketed")
 			assert(cmd[#cmd - 1] == "-t" and cmd[#cmd] == "%1", "the paste must go to the agent's pane")
@@ -307,11 +325,37 @@ for why, pane in pairs({
 	["a confirm footer"] = { screen = "Run this?\n  enter confirm  esc dismiss" },
 	["a pointed menu"] = { screen = "❯ 1. Yes\n  2. No" },
 	["a menu pointed at its last answer"] = { screen = "  1. Yes\n❯ 2. No" },
+	["a menu under the agent's own text"] = { screen = "● I can do either.\n❯ 1. Yes\n  2. No" },
 	["a menu with a wrapped answer"] = { screen = "❯ 1. Yes, and do not\n     ask again\n  2. No" },
 	["no bracketed paste"] = { bracketed = "0" },
 }) do
 	assert(not sent(pane), "agent-send must refuse on " .. why)
 end
+-- A numbered message of yours is no menu once the agent has written below it.
+for _, below in ipairs({
+	"● Done, both.",
+	"⏺ Done",
+	"• Ran tests",
+	"✻ Working…",
+	"  Thinking (esc to interrupt)",
+}) do
+	assert(sent({ screen = "❯ 1. fix x\n  2. run tests\n" .. below .. "\n❯ " }), "no question above " .. below)
+end
+-- Another program rewrites the file under an unmodified buffer: the selected numbers no
+-- longer name those lines, both when asked and after a slow choice of pane.
+local function rewrite(lines)
+	vim.fn.writefile(lines, sent_file)
+	-- A time of its own, whatever the file system's clock resolution.
+	vim.uv.fs_utime(sent_file, os.time() + #lines * 10, os.time() + #lines * 10)
+end
+rewrite({ "new", "x" })
+assert(not sent({}), "a stale buffer must not be sent")
+assert(vim.api.nvim_buf_get_lines(0, 0, -1, false)[1] == "new", "the stale buffer must be reloaded")
+assert(sent({}), "the reloaded buffer must be sent")
+assert(not sent({}, function() rewrite({ "newer", "new", "x" }) end), "a change before the paste must stop it")
+vim.uv.fs_utime(sent_file, 1000, 1000)
+assert(sent({}), "a touched file has the same lines")
+vim.cmd("bwipeout!")
 vim.fn.delete(sent_file)
 assert(vim.fn.maparg("<leader>a", "n") ~= "" and vim.fn.maparg("<leader>a", "x") ~= "", "<leader>a missing")
 
@@ -355,6 +399,30 @@ for name, syntax in pairs({
 	vim.cmd.edit(dir .. "/" .. name)
 	assert(vim.wait(500, function() return vim.bo.syntax == syntax end), name .. " syntax: " .. vim.bo.syntax)
 	assert(vim.bo.filetype == "template", name .. " filetype: " .. vim.bo.filetype)
+end
+-- A template over Snacks' limits is a big file like any other.
+local snacks_dir = vim.fn.stdpath("data") .. "/lazy/snacks.nvim"
+if vim.fn.isdirectory(snacks_dir) == 1 then
+	vim.opt.runtimepath:append(snacks_dir)
+	require("snacks")
+	require("snacks.bigfile").setup()
+	for name, lines in pairs({
+		["big.sh.tmpl"] = vim.split(("echo some words here\n"):rep(100000), "\n", { trimempty = true }),
+		["min.json.tmpl"] = { "[" .. ("1,"):rep(20000) .. "1]" },
+	}) do
+		local dir = vim.fn.tempname()
+		vim.fn.mkdir(dir, "p")
+		vim.fn.writefile(lines, dir .. "/" .. name)
+		vim.cmd.edit(dir .. "/" .. name)
+		assert(vim.bo.filetype == "bigfile", name .. " filetype: " .. vim.bo.filetype)
+		vim.wait(100, function() return false end)
+		local syntax = vim.bo.syntax
+		assert(syntax ~= "sh" and syntax ~= "json", name .. " got the colours of " .. syntax)
+		vim.cmd("bwipeout!")
+		vim.fn.delete(dir, "rf")
+	end
+else
+	print("SKIP: snacks.nvim is not installed, big templates not checked")
 end
 local treesitter_src = read("lua/plugins/treesitter.lua")
 for _, parser in ipairs({ "fish", "kdl", "luau", "scss" }) do

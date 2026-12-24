@@ -108,8 +108,23 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 	end,
 })
 
--- Neovim reads .profile.tmpl or .envrc.tmpl as shell; a template is a template.
-vim.filetype.add({ pattern = { [".*%.tmpl"] = { "template", { priority = 100 } } } })
+-- Neovim reads .profile.tmpl or .envrc.tmpl as shell; a template is a template. Beating
+-- that also outranks Snacks.bigfile, so a file over its limits is left to it.
+local function template(path, buf)
+	-- Only the file being opened has a size and lines to judge; a bare name has not.
+	if buf and path == vim.fs.normalize(vim.api.nvim_buf_get_name(buf)) then
+		local limits = { size = 1.5 * 1024 * 1024, line_length = 1000 } -- Snacks' defaults
+		if Snacks then
+			limits = Snacks.config.get("bigfile", limits)
+		end
+		local size, lines = vim.fn.getfsize(path), vim.api.nvim_buf_line_count(buf)
+		if size > limits.size or (size - lines) / lines > limits.line_length then
+			return
+		end
+	end
+	return "template"
+end
+vim.filetype.add({ pattern = { [".*%.tmpl"] = { template, { priority = 100 } } } })
 
 -- chezmoi and other templates keep the filetype "template", so no language server or
 -- formatter touches them; only the colours follow the name without .tmpl.
@@ -120,7 +135,7 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
 	-- Scheduled: during the read, shell detection gives up because a filetype was
 	-- already set, and the "template" filetype sets its own syntax first.
 	callback = vim.schedule_wrap(function(event)
-		if not vim.api.nvim_buf_is_valid(event.buf) then
+		if not vim.api.nvim_buf_is_valid(event.buf) or vim.bo[event.buf].filetype == "bigfile" then
 			return
 		end
 		local filetype = vim.filetype.match({ filename = (event.match:gsub("%.tmpl$", "")), buf = event.buf })

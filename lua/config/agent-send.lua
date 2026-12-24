@@ -15,6 +15,18 @@ local function tmux(...)
 	return result.code == 0 and vim.trim(result.stdout) or nil
 end
 
+-- The agent reads the disk, so line numbers from a buffer that lags behind it point at
+-- other code. Compared by text: a mere touch of the file reloads but moves no line.
+local function reloaded(buf)
+	local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+	vim.cmd.checktime(buf)
+	if vim.deep_equal(before, vim.api.nvim_buf_get_lines(buf, 0, -1, false)) then
+		return false
+	end
+	say("The file changed on disk; select the lines again")
+	return true
+end
+
 ---The text typed into the prompt, in each agent's own way of naming lines.
 function M.reference(agent, path, first, last)
 	local lines = first == last and tostring(first) or ("%d-%d"):format(first, last)
@@ -45,7 +57,10 @@ end
 
 -- A prompt may carry no "ask" mark: agy and Codex often only ring the bell, and nothing
 -- is marked while you look at the window. So read the pane too, as asks() in tmux's
--- agent-mark.sh does: the line of keys under a question, or a pointed, numbered answer.
+-- agent-mark.sh does: the line of keys under a question, or a pointed, numbered answer
+-- with nothing from the agent below it (a message of yours can be a numbered list too).
+local OUTPUT_MARKS = { "●", "⏺", "•", "✻", "✽", "✶", "✳", "✢" }
+
 local function question_on_screen(id)
 	local screen = tmux("capture-pane", "-p", "-t", id)
 	if not screen then
@@ -67,7 +82,11 @@ local function question_on_screen(id)
 			end
 		end
 		local plain = line:gsub("│", " ")
-		if plain:find("^%s*❯ *%d+%. ") then
+		local agent_wrote = line:find("esc to inter", 1, true)
+			or vim.iter(OUTPUT_MARKS):any(function(mark) return plain:find("^%s*" .. mark) end)
+		if agent_wrote then
+			pointers, options = {}, {}
+		elseif plain:find("^%s*❯ *%d+%. ") then
 			pointers[#pointers + 1] = i
 		elseif plain:find("^%s*%d+%. ") then
 			options[#options + 1] = i
@@ -89,6 +108,9 @@ local function paste(pane, buf, file, first, last, tick)
 	-- Checked now, not when the panes were listed: the choice may have taken a while.
 	if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_buf_get_changedtick(buf) ~= tick then
 		return say("The file changed meanwhile; select the lines again")
+	end
+	if reloaded(buf) then
+		return
 	end
 	local state = tmux(
 		"display",
@@ -129,7 +151,6 @@ function M.send()
 		return say("Not inside tmux")
 	end
 	local buf = vim.api.nvim_get_current_buf()
-	local tick = vim.api.nvim_buf_get_changedtick(buf)
 	local name = vim.api.nvim_buf_get_name(buf)
 	if vim.bo.buftype ~= "" or name == "" then
 		return say("This buffer is not a file")
@@ -142,6 +163,10 @@ function M.send()
 	if file:find("%c") then
 		return say("The file name has control characters in it")
 	end
+	if reloaded(buf) then
+		return
+	end
+	local tick = vim.api.nvim_buf_get_changedtick(buf)
 
 	local panes = agent_panes()
 	if #panes == 0 then

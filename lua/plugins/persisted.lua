@@ -34,9 +34,13 @@ return {
 		},
 		init = function()
 			-- Close transient sidebars before writing a session so they aren't serialized.
+			-- A <leader>gO comparison stays open, but its diff options must not be written:
+			-- the copy is not restored, and the file's window would come back alone in diff mode.
+			local clean = vim.api.nvim_create_augroup("chiki_persisted_clean", { clear = true })
+			local compared = {}
 			vim.api.nvim_create_autocmd("User", {
 				pattern = "PersistedSavePre",
-				group = vim.api.nvim_create_augroup("chiki_persisted_clean", { clear = true }),
+				group = clean,
 				callback = function()
 					for _, win in ipairs(vim.api.nvim_list_wins()) do
 						if vim.api.nvim_win_is_valid(win) then
@@ -44,6 +48,24 @@ return {
 							if TRANSIENT_FILETYPES[vim.bo[buf].filetype] then
 								pcall(vim.api.nvim_win_close, win, true)
 							end
+						end
+					end
+					compared = vim.tbl_filter(function(win)
+						local copy = vim.b[vim.api.nvim_win_get_buf(win)].disk_copy
+						return copy ~= nil and vim.api.nvim_buf_is_valid(copy) and vim.wo[win].diff
+					end, vim.api.nvim_list_wins())
+					for _, win in ipairs(compared) do
+						vim.api.nvim_win_call(win, vim.cmd.diffoff)
+					end
+				end,
+			})
+			vim.api.nvim_create_autocmd("User", {
+				pattern = "PersistedSavePost",
+				group = clean,
+				callback = function()
+					for _, win in ipairs(compared) do
+						if vim.api.nvim_win_is_valid(win) then
+							vim.api.nvim_win_call(win, vim.cmd.diffthis)
 						end
 					end
 				end,
