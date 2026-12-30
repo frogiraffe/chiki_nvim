@@ -213,7 +213,7 @@ Several cursors are Neovim 0.13's own (`:help multicursor`): `Q` puts one, `]C` 
 │   │   ├── autocmds.lua      # Core lifecycle/filetype behavior
 │   │   ├── theme.lua         # Syntax hues and UI colors, derived at run time
 │   │   ├── dashboard.lua     # Start screen greeting and changed files
-│   │   ├── agent-send.lua    # <leader>a: line references into an agent's tmux pane
+│   │   ├── agent-send.lua    # <leader>a: line references into an agent's tmux pane; files too, from Yazi (scripts/files-to-agent.lua)
 │   │   ├── sql.lua           # Shared SQLFluff dialect resolution
 │   │   └── update.lua        # :NvimUpdate (required only when the command runs)
 │   ├── lualine/themes/       # Statusline theme fed by theme.lua

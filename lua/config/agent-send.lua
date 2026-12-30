@@ -43,13 +43,13 @@ local function agent_panes()
 		"-t",
 		vim.env.TMUX_PANE,
 		"-F",
-		"#{pane_id}|#{pane_index}|#{pane_current_command}|#{pane_current_path}"
+		"#{pane_id}|#{pane_index}|#{pane_current_command}|#{pane_last}|#{pane_current_path}"
 	)
 	local panes = {}
 	for line in vim.gsplit(list or "", "\n", { plain = true, trimempty = true }) do
-		local id, index, command, cwd = line:match("^(.-)|(.-)|(.-)|(.*)$")
+		local id, index, command, last, cwd = line:match("^(.-)|(.-)|(.-)|(.-)|(.*)$")
 		if AGENTS[command] then
-			panes[#panes + 1] = { id = id, index = index, agent = command, cwd = cwd }
+			panes[#panes + 1] = { id = id, index = index, agent = command, last = last == "1", cwd = cwd }
 		end
 	end
 	return panes
@@ -104,14 +104,9 @@ local function question_on_screen(id)
 	return false
 end
 
-local function paste(pane, buf, file, first, last, tick)
-	-- Checked now, not when the panes were listed: the choice may have taken a while.
-	if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_buf_get_changedtick(buf) ~= tick then
-		return say("The file changed meanwhile; select the lines again")
-	end
-	if reloaded(buf) then
-		return
-	end
+-- text(name): what to paste; name(file) is the file's path as seen from the agent's folder.
+-- Returns whether it was pasted.
+local function deliver(pane, text)
 	local state = tmux(
 		"display",
 		"-p",
@@ -131,14 +126,63 @@ local function paste(pane, buf, file, first, last, tick)
 		return say(pane.agent .. " is not ready for a paste")
 	end
 	local root = (vim.uv.fs_realpath(cwd) or cwd):gsub("/$", "") .. "/"
-	local path = vim.startswith(file, root) and file:sub(#root + 1) or file
+	local function name(file) return vim.startswith(file, root) and file:sub(#root + 1) or file end
 	-- A bracketed paste, not keys: no character of it can answer a menu.
 	if
-		not tmux("set-buffer", "-b", BUFFER, "--", M.reference(pane.agent, path, first, last))
+		not tmux("set-buffer", "-b", BUFFER, "--", text(name))
 		or not tmux("paste-buffer", "-p", "-d", "-b", BUFFER, "-t", pane.id)
 	then
-		say("tmux could not paste into the " .. pane.agent .. " pane", vim.log.levels.ERROR)
+		return say("tmux could not paste into the " .. pane.agent .. " pane", vim.log.levels.ERROR)
 	end
+	return true
+end
+
+local function paste(pane, buf, file, first, last, tick)
+	-- Checked now, not when the panes were listed: the choice may have taken a while.
+	if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_buf_get_changedtick(buf) ~= tick then
+		return say("The file changed meanwhile; select the lines again")
+	end
+	if reloaded(buf) then
+		return
+	end
+	deliver(pane, function(name) return M.reference(pane.agent, name(file), first, last) end)
+end
+
+---Puts whole files or folders into the prompt of the agent used last in this tab, and goes there.
+---scripts/files-to-agent.lua, from Yazi.
+function M.files(paths)
+	if not (vim.env.TMUX and vim.env.TMUX_PANE) then
+		return say("Not inside tmux")
+	end
+	local files = {}
+	for _, path in ipairs(paths) do
+		local file = vim.uv.fs_realpath(path)
+		-- A line break in a file name would be sent as Enter.
+		if not file or file:find("%c") then
+			return say("Not a file the agent can read: " .. path:gsub("%c", "?"))
+		end
+		files[#files + 1] = file
+	end
+	local pane
+	for _, other in ipairs(agent_panes()) do
+		pane = (not pane or other.last) and other or pane
+	end
+	if not pane then
+		return say("No claude, codex or agy pane in this tmux window")
+	end
+	local sent = #files > 0
+		and deliver(pane, function(name)
+			local text = ""
+			for _, file in ipairs(files) do
+				local quote = file:find("%s") and '"' or ""
+				text = text .. (pane.agent == "claude" and "@" or "") .. quote .. name(file) .. quote .. " "
+			end
+			return text
+		end)
+	if sent then
+		tmux("select-pane", "-t", pane.id)
+	end
+	return sent
 end
 
 function M.send()

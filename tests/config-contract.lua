@@ -416,7 +416,7 @@ assert(send.reference("agy", "a.lua", 7, 7) == "a.lua:7 ", "agy single line")
 assert(send.reference("claude", "my dir/a.lua", 1, 2) == '@"my dir/a.lua#L1-2" ', "claude path with spaces")
 assert(send.reference("codex", "my dir/a.lua", 1, 2) == '"my dir/a.lua:1-2" ', "codex path with spaces")
 -- Run it against a pretend tmux to see when it pastes.
-local function sent(pane, before_paste)
+local function sent(pane, before_paste, files)
 	local calls = {}
 	local system, tmux_env, pane_env = vim.system, vim.env.TMUX, vim.env.TMUX_PANE
 	vim.env.TMUX, vim.env.TMUX_PANE = "socket,1,0", "%0"
@@ -425,18 +425,25 @@ local function sent(pane, before_paste)
 		if cmd[3] == "list-panes" and before_paste then
 			before_paste()
 		end
+		if cmd[3] == "set-buffer" then
+			pane.text = cmd[#cmd]
+		end
 		if cmd[3] == "paste-buffer" then
 			assert(vim.tbl_contains(cmd, "-p"), "the paste must be bracketed")
 			assert(cmd[#cmd - 1] == "-t" and cmd[#cmd] == "%1", "the paste must go to the agent's pane")
 		end
 		local out = ({
-			["list-panes"] = "%1|1|agy|/",
-			display = table.concat({ "agy", pane.bracketed or "1", pane.kind or "", pane.by or "", "/" }, "|"),
+			["list-panes"] = pane.list or "%1|1|agy|0|/",
+			display = table.concat({ pane.agent or "agy", pane.bracketed or "1", pane.kind or "", pane.by or "", "/" }, "|"),
 			["capture-pane"] = pane.screen or "> ",
 		})[cmd[3]] or ""
 		return { wait = function() return { code = 0, stdout = out } end }
 	end
-	send.send()
+	if files then
+		send.files(files)
+	else
+		send.send()
+	end
 	vim.system, vim.env.TMUX, vim.env.TMUX_PANE = system, tmux_env, pane_env
 	assert(not vim.tbl_contains(calls, "send-keys"), "agent-send must paste, never send keys")
 	return vim.tbl_contains(calls, "paste-buffer")
@@ -458,6 +465,16 @@ for why, pane in pairs({
 }) do
 	assert(not sent(pane), "agent-send must refuse on " .. why)
 end
+-- Whole files, from Yazi: the agent used last gets them, by the same rules.
+local spaced = vim.fn.tempname() .. " x"
+vim.fn.writefile({}, spaced)
+local two = { agent = "claude", list = "%0|0|codex|0|/\n%1|1|claude|1|/\n%2|2|agy|0|/" }
+assert(sent(two, nil, { sent_file, spaced }), "files must reach the agent used last")
+assert(two.text == ("@%s @\"%s\" "):format(sent_file:sub(2), spaced:sub(2)), "files are named as claude reads them: " .. two.text)
+assert(not sent({ kind = "ask 1" }, nil, { sent_file }), "no files while it asks")
+assert(not sent({}, nil, { sent_file, "/gone" }), "a file that is gone stops it")
+assert(not sent({ list = "%3|0|fish|0|/" }, nil, { sent_file }), "no agent, no paste")
+vim.fn.delete(spaced)
 -- A numbered message of yours is no menu once the agent has written below it.
 for _, below in ipairs({
 	"● Done, both.",
