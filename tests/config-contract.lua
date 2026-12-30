@@ -472,6 +472,8 @@ local two = { agent = "claude", list = "%0|0|codex|0|/\n%1|1|claude|1|/\n%2|2|ag
 assert(sent(two, nil, { sent_file, spaced }), "files must reach the agent used last")
 assert(two.text == ("@%s @\"%s\" "):format(sent_file:sub(2), spaced:sub(2)), "files are named as claude reads them: " .. two.text)
 assert(not sent({ kind = "ask 1" }, nil, { sent_file }), "no files while it asks")
+local unclear = { list = "%1|1|agy|0|/\n%2|2|claude|0|/" }
+assert(not sent(unclear, nil, { sent_file }), "two agents, neither used last: no guess")
 assert(not sent({}, nil, { sent_file, "/gone" }), "a file that is gone stops it")
 assert(not sent({ list = "%3|0|fish|0|/" }, nil, { sent_file }), "no agent, no paste")
 vim.fn.delete(spaced)

@@ -3,4 +3,8 @@
 local here = debug.getinfo(1, "S").source:sub(2)
 package.path = vim.fn.fnamemodify(here, ":p:h:h") .. "/lua/?.lua;" .. package.path
 vim.notify = function(message) vim.system({ "tmux", "display", "-l", "-t", vim.env.TMUX_PANE or "", message }):wait() end
-os.exit(require("config.agent-send").files(_G.arg) and 0 or 1)
+local sent = require("config.agent-send").files(_G.arg)
+if sent and vim.env.YAZI_ID then
+	vim.system({ "ya", "emit", "escape", "--select" }):wait() -- what was not sent stays selected
+end
+os.exit(sent and 0 or 1)

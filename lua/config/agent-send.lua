@@ -148,7 +148,8 @@ local function paste(pane, buf, file, first, last, tick)
 	deliver(pane, function(name) return M.reference(pane.agent, name(file), first, last) end)
 end
 
----Puts whole files or folders into the prompt of the agent used last in this tab, and goes there.
+---Puts whole files or folders into the prompt of the agent in this tab, and goes there. With several
+---agents it is the one you just came from; if that was none of them, it says so rather than guess.
 ---scripts/files-to-agent.lua, from Yazi.
 function M.files(paths)
 	if not (vim.env.TMUX and vim.env.TMUX_PANE) then
@@ -163,12 +164,13 @@ function M.files(paths)
 		end
 		files[#files + 1] = file
 	end
-	local pane
-	for _, other in ipairs(agent_panes()) do
-		pane = (not pane or other.last) and other or pane
-	end
-	if not pane then
+	local panes = agent_panes()
+	if #panes == 0 then
 		return say("No claude, codex or agy pane in this tmux window")
+	end
+	local pane = #panes == 1 and panes[1] or vim.iter(panes):find(function(other) return other.last end)
+	if not pane then
+		return say("Several agents here: go to the one you mean, come back and press it again")
 	end
 	local sent = #files > 0
 		and deliver(pane, function(name)
