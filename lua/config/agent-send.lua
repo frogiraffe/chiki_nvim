@@ -170,7 +170,7 @@ function M.files(paths)
 	end
 	local pane = #panes == 1 and panes[1] or vim.iter(panes):find(function(other) return other.last end)
 	if not pane then
-		return say("Several agents here: go to the one you mean, come back and press it again")
+		return say("Several agents here: go to the one you mean and back (Ctrl+h/j/k/l), then press it again")
 	end
 	local sent = #files > 0
 		and deliver(pane, function(name)
