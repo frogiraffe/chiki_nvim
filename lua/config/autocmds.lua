@@ -11,6 +11,27 @@ vim.api.nvim_create_autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
 	end,
 })
 
+-- An agent in the next pane edits the file you are looking at: Neovim gets no focus event for that.
+-- Only while nothing is being typed, selected or recorded, so the text never moves under your hands.
+-- A buffer with unsaved changes is left alone: its question must not pop up under a key press.
+local function reload_when_idle()
+	if vim.api.nvim_get_mode().mode ~= "n" or vim.fn.reg_recording() ~= "" or vim.fn.getcmdwintype() ~= "" then
+		return
+	end
+	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+		local buf = vim.api.nvim_win_get_buf(win)
+		if vim.bo[buf].buftype == "" and not vim.bo[buf].modified and vim.api.nvim_buf_get_name(buf) ~= "" then
+			vim.cmd("silent! checktime " .. buf)
+		end
+	end
+end
+-- The old timer goes when this file is loaded again.
+if _G.chiki_reload_timer then
+	_G.chiki_reload_timer:stop()
+end
+_G.chiki_reload_timer = assert(vim.uv.new_timer())
+_G.chiki_reload_timer:start(1000, 1000, vim.schedule_wrap(reload_when_idle))
+
 -- Keep splits balanced when the terminal or tmux pane changes size.
 vim.api.nvim_create_autocmd("VimResized", {
 	desc = "Equalize splits after a resize",
